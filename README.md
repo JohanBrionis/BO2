@@ -1,6 +1,6 @@
 # Última Guardia: Terminal Cero
 
-Prototipo original de supervivencia FPS en una estación de autobuses abandonada. Está hecho con HTML, CSS, JavaScript y Three.js 0.180.0. La librería de gráficos está comprimida en vendor/three.module.js.gz y se descomprime localmente en memoria; el juego no carga nada desde internet.
+Prototipo original de supervivencia FPS en una estación de autobuses abandonada. Está hecho con HTML, CSS, JavaScript y Three.js 0.180.0. La librería de gráficos autocontenida está comprimida en vendor/three.module.js.gz y se descomprime localmente en memoria; el juego no carga nada desde internet.
 
 ## Iniciar
 
@@ -9,6 +9,8 @@ Requiere Node.js 18 o posterior. No hace falta ejecutar npm install para arranca
     npm start
 
 Abre http://localhost:3000. Si el puerto está ocupado, usa PORT=3001 npm start.
+
+Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mientras tengas internet y ejecuta npm run build:vendor. Esto no es necesario para jugar.
 
 ## Controles
 
