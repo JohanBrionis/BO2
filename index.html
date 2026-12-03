@@ -2,9 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#080a0c">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="Prototipo local de supervivencia FPS en Terminal Cero.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/images/app-icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#101414">
   <title>Última Guardia — Terminal Cero</title>
   <link rel="stylesheet" href="./src/style.css">
   <script type="module" src="./src/main.js"></script>
@@ -27,7 +32,7 @@
         <button class="menu-button" data-action="controls"><span>03</span><strong>CONTROLES</strong><b>+</b></button>
         <button class="menu-button" data-action="credits"><span>04</span><strong>CRÉDITOS</strong><b>+</b></button>
       </nav>
-      <div class="menu-footer"><span>UNA EXPERIENCIA DE SUPERVIVENCIA</span><span>UN JUGADOR · SIN CONEXIÓN</span></div>
+      <div class="menu-footer"><span>UNA EXPERIENCIA DE SUPERVIVENCIA</span><span>UN JUGADOR · JUEGO SIN CONEXIÓN</span></div>
       <aside class="menu-intel"><div class="intel-mark">!</div><div><b>SEÑAL INTERMITENTE</b><p>Movimiento detectado entre la niebla.<br>Las barreras no aguantarán mucho.</p></div></aside>
     </section>
     <section id="subpanel" class="screen subpanel hidden" aria-live="polite"><div class="panel-card"><button id="panel-close" class="close-button" aria-label="Cerrar">×</button><p class="eyebrow amber" id="panel-kicker">TERMINAL CERO</p><h2 id="panel-title">OPCIONES</h2><div id="panel-content"></div></div></section>
@@ -41,6 +46,22 @@
     </section>
     <section id="pause-screen" class="screen modal-screen hidden"><div class="modal-card"><p class="eyebrow amber">PARTIDA EN PAUSA</p><h2>RESPIRA.<br><em>POR AHORA.</em></h2><button class="menu-button primary" data-action="resume"><span>01</span><strong>REANUDAR</strong><b>→</b></button><button class="menu-button" data-action="pause-options"><span>02</span><strong>OPCIONES</strong><b>+</b></button><button class="menu-button" data-action="restart"><span>03</span><strong>REINICIAR PARTIDA</strong><b>↻</b></button><button class="menu-button" data-action="main-menu"><span>04</span><strong>VOLVER AL MENÚ</strong><b>↗</b></button></div></section>
     <section id="gameover-screen" class="screen modal-screen hidden"><div class="modal-card gameover-card"><p class="eyebrow amber">SEÑAL PERDIDA</p><h2>LA TERMINAL<br><em>HA CAÍDO.</em></h2><div class="result-grid"><div><small>RONDA</small><b id="result-round">01</b></div><div><small>BAJAS</small><b id="result-kills">00</b></div><div><small>PUNTOS</small><b id="result-points">000</b></div></div><button class="menu-button primary" data-action="restart"><span>01</span><strong>INTENTAR DE NUEVO</strong><b>→</b></button><button class="menu-button" data-action="main-menu"><span>02</span><strong>VOLVER AL MENÚ</strong><b>↗</b></button></div></section>
+    <section id="mobile-controls" class="mobile-controls" aria-label="Controles táctiles">
+      <div id="touch-look-zone" class="touch-look-zone" aria-hidden="true"></div>
+      <div id="move-pad" class="move-pad" aria-label="Joystick de movimiento"><span class="pad-caption">MOVER</span><div id="move-stick" class="move-stick"></div></div>
+      <div class="mobile-actions">
+        <button class="touch-button touch-pause" data-action="pause" aria-label="Pausar">Ⅱ</button>
+        <button class="touch-button touch-fire" data-touch="fire" aria-label="Disparar">FUEGO</button>
+        <button class="touch-button touch-aim" data-touch="aim" aria-label="Apuntar">MIRA</button>
+        <button class="touch-button touch-jump" data-touch="jump" aria-label="Saltar">↑</button>
+        <button class="touch-button touch-crouch" data-touch="crouch" aria-label="Agacharse">↓</button>
+        <button class="touch-button touch-reload" data-touch="reload" aria-label="Recargar">REC</button>
+        <button class="touch-button touch-interact" data-touch="interact" aria-label="Interactuar">USAR</button>
+        <button class="touch-button touch-sprint" data-touch="sprint" aria-label="Correr">CORRER</button>
+        <button class="touch-button touch-swap" data-touch="swap" aria-label="Cambiar arma">ARMA</button>
+      </div>
+      <div id="rotate-hint" class="rotate-hint"><b>GIRA EL TELÉFONO</b><span>Juega en horizontal para tener espacio para moverte y apuntar.</span></div>
+    </section>
     <div class="corner-note" id="corner-note">WASD MOVER <span>·</span> RATÓN MIRAR <span>·</span> E USAR</div>
   </main>
 </body>

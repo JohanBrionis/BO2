@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Última Guardia: Terminal Cero",
+  "short_name": "Última Guardia",
+  "description": "Supervivencia FPS en la terminal abandonada. Juego local, disponible sin conexión después de la primera carga.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#080a0c",
+  "theme_color": "#101414",
+  "icons": [
+    { "src": "./assets/images/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

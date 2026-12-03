@@ -26,6 +26,16 @@ Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mi
 - R: recargar.
 - Esc: pausa.
 
+### Móvil
+
+Abre la página en el teléfono y gíralo a horizontal. El joystick de la izquierda mueve al jugador; arrastrar la zona derecha gira la cámara. Los botones en pantalla disparan, apuntan, saltan, se agachan, recargan, interactúan, corren y cambian de arma. En Safari o Chrome usa **Añadir a pantalla de inicio** para instalar el acceso directo.
+
+En una conexión HTTPS, el juego guarda la página, el motor y todas las imágenes en caché tras la primera carga. Luego puede abrirse sin internet. Para refrescar una versión publicada, vuelve a cargar con conexión.
+
+## Publicar una versión estática
+
+El proyecto no necesita un proceso de compilación: en Netlify selecciona el repositorio y usa directorio de publicación `.`; en Cloudflare Pages usa el preset **None**, comando de compilación vacío y directorio de salida `.`. Ambos son opciones de alojamiento gratuito con límites propios del proveedor. Todo el motor y el arte están guardados dentro del repositorio.
+
 ## Estado actual
 
 Prototipo 0.3: arena compacta alrededor de la terminal, el andén y el autobús; circuito central más despejado; colisión del autobús corregida; enemigos que buscan la ruta libre con un campo de navegación; movimiento FPS, sprint, apuntado con clic derecho, recarga y cambio de arma con 1–4. La M1911 inicial muestra 8/24; el modelo de primera persona, la animación de recarga/retroceso y los efectos de puntos, daño y ronda están construidos localmente. Incluye rondas, puntos, salud, compras, caja aleatoria y mejora.

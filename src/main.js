@@ -8,12 +8,13 @@ URL.revokeObjectURL(threeModuleURL);
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
+const isTouchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.6));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isTouchDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -131,7 +132,7 @@ const settings = loadSettings();
 let gameState = 'menu';
 let yaw = 0, pitch = -0.04;
 let firing = false, aiming = false, fireTimer = 0, reloadTimer = 0, damageTimer = 0, roundBannerTimer = 0;
-let weaponKick=0,muzzleTimer=0,hitConfirmTimer=0,viewBob=0;const reloadDuration=1.16;
+let weaponKick=0,muzzleTimer=0,hitConfirmTimer=0,viewBob=0,jumpVelocity=0,crouching=false;const reloadDuration=1.16;
 let reloadingWeapon = null;
 let spawnTimer = 0, round = 0, pendingSpawns = 0, kills = 0, points = 500;
 let health = 100, lastHit = 0, activeInteractable = null;
@@ -326,6 +327,7 @@ buildStation();
 const player = new THREE.Vector3(0, 1.68, 8.7);
 function syncCamera() {
   camera.position.copy(player);
+  if(crouching)camera.position.y-=.42;
   camera.rotation.order='YXZ';
   camera.rotation.y=yaw;
   camera.rotation.x=pitch;
@@ -444,21 +446,23 @@ function beginGame() {
   }
   resetGame();
   gameState='playing';
+  $('mobile-controls').classList.toggle('active',isTouchDevice);
   $('main-menu').classList.add('hidden');$('subpanel').classList.add('hidden');$('pause-screen').classList.add('hidden');$('gameover-screen').classList.add('hidden');
   $('hud').classList.remove('hidden');$('corner-note').classList.remove('hidden');
   startRound();
   startAudio();
-  canvas.requestPointerLock?.();
+  if(!isTouchDevice)canvas.requestPointerLock?.();
 }
 function resetGame() {
+  releaseAllTouch();
   for(const z of zombies) scene.remove(z.group);
   zombies.length=0;points=500;health=100;kills=0;round=0;pendingSpawns=0;spawnTimer=0;
-  player.set(0,1.68,8.7);yaw=0;pitch=-.04;aiming=false;camera.fov=76;camera.updateProjectionMatrix();weaponKick=0;muzzleTimer=0;hitConfirmTimer=0;damageTimer=0;viewBob=0;$('hud').classList.remove('under-fire','aiming');weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
+  player.set(0,1.68,8.7);yaw=0;pitch=-.04;aiming=false;crouching=false;jumpVelocity=0;camera.fov=76;camera.updateProjectionMatrix();weaponKick=0;muzzleTimer=0;hitConfirmTimer=0;damageTimer=0;viewBob=0;$('hud').classList.remove('under-fire','aiming');weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
   for(const i of interactables){if(i.kind==='door'){i.collider.open=false;i.mesh.visible=true;if(!blockers.includes(i.collider))blockers.push(i.collider);}i.available=true;}
   syncHud();
 }
 function endGame() {
-  gameState='gameover';firing=false;aiming=false;camera.fov=76;camera.updateProjectionMatrix();
+  gameState='gameover';firing=false;aiming=false;$('mobile-controls').classList.remove('active');camera.fov=76;camera.updateProjectionMatrix();
   document.exitPointerLock?.();
   $('hud').classList.add('hidden');$('corner-note').classList.add('hidden');
   $('result-round').textContent=String(round).padStart(2,'0');$('result-kills').textContent=String(kills).padStart(2,'0');$('result-points').textContent=String(points);
@@ -584,7 +588,7 @@ function update(dt,time) {
     const forward=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0);
     const side=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);
     if(forward||side){
-      const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?6.6:4.4;
+      const speed=crouching?2.35:(keys.has('ShiftLeft')||keys.has('ShiftRight'))?6.6:4.4;
       const len=Math.hypot(forward,side)||1;
       // Use the camera's actual horizontal basis so movement follows what the
       // player sees, regardless of yaw. Camera forward points along local -Z.
@@ -597,11 +601,14 @@ function update(dt,time) {
       const dz=(movementForward.z*forward+rightZ*side)*speed*dt/len;
       moveWithCollision(player,dx,dz,.34);
     }
+    if(jumpVelocity!==0||player.y>1.68){jumpVelocity-=15*dt;player.y+=jumpVelocity*dt;if(player.y<=1.68){player.y=1.68;jumpVelocity=0;}}
     syncCamera();
     const sprinting=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&forward>0&&!aiming;
     const targetFov=aiming?62:sprinting?81:76;
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*10));camera.updateProjectionMatrix();
     $('hud').classList.toggle('aiming',aiming);
+    $('mobile-controls').classList.toggle('active',isTouchDevice&&gameState==='playing');
+    $('rotate-hint').classList.toggle('visible',isTouchDevice&&gameState==='playing'&&matchMedia('(orientation: portrait)').matches);
     if(firing){fireTimer-=dt;if(fireTimer<=0){rayShoot();fireTimer=currentWeapon.rate;}}
     activeInteractable=closestInteractable();
     if(activeInteractable){
@@ -682,7 +689,7 @@ function showPanel(type,fromPause=false) {
     content.querySelector('#fog-setting').addEventListener('change',e=>{settings.fog=e.target.checked;scene.fog=settings.fog?new THREE.FogExp2(0x7a8581,.022):null;saveSettings();});
     content.querySelector('#reduced-setting').addEventListener('change',e=>{settings.reduced=e.target.checked;saveSettings();});
   }else if(type==='controls'){
-    title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC IZQ.</kbd> disparar</p><p><kbd>CLIC DER.</kbd> apuntar &nbsp; <kbd>1–4</kbd> cambiar arma</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
+    title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC IZQ.</kbd> disparar</p><p><kbd>CLIC DER.</kbd> apuntar &nbsp; <kbd>1–4</kbd> cambiar arma</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>En móvil: usa el joystick izquierdo para moverte, arrastra la mitad derecha para mirar y toca los botones de acción para disparar, apuntar, saltar o interactuar. Juega con el teléfono en horizontal.</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
   }else{
     if(type==='graphics'){
       title.textContent='WEBGL NO DISPONIBLE';
@@ -699,10 +706,10 @@ function closePanel() {
   if(fromPause){$('pause-screen').classList.remove('hidden');gameState='paused';}
 }
 function resumeGame() {
-  $('pause-screen').classList.add('hidden');gameState='playing';canvas.requestPointerLock?.();
+  $('pause-screen').classList.add('hidden');gameState='playing';$('mobile-controls').classList.toggle('active',isTouchDevice);if(!isTouchDevice)canvas.requestPointerLock?.();
 }
 function backToMenu() {
-  gameState='menu';firing=false;document.exitPointerLock?.();$('hud').classList.add('hidden');$('pause-screen').classList.add('hidden');$('gameover-screen').classList.add('hidden');$('subpanel').classList.add('hidden');$('main-menu').classList.remove('hidden');$('corner-note').classList.add('hidden');camera.position.set(5,3.2,14);
+  gameState='menu';firing=false;$('mobile-controls').classList.remove('active');document.exitPointerLock?.();$('hud').classList.add('hidden');$('pause-screen').classList.add('hidden');$('gameover-screen').classList.add('hidden');$('subpanel').classList.add('hidden');$('main-menu').classList.remove('hidden');$('corner-note').classList.add('hidden');camera.position.set(5,3.2,14);
 }
 function action(name) {
   switch(name){
@@ -715,6 +722,7 @@ function action(name) {
     case 'resume':resumeGame();break;
     case 'restart':beginGame();break;
     case 'main-menu':backToMenu();break;
+    case 'pause':if(gameState==='playing'){gameState='paused';firing=false;aiming=false;$('mobile-controls').classList.remove('active');releaseAllTouch();$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}break;
   }
 }
 document.addEventListener('click',e=>{const button=e.target.closest('[data-action]');if(button){action(button.dataset.action);return;}});
@@ -724,17 +732,55 @@ document.addEventListener('keydown',e=>{
   keys.add(e.code);
   if(e.code==='Escape'){
     if(!$('subpanel').classList.contains('hidden')){closePanel();return;}
-    if(gameState==='playing'){gameState='paused';firing=false;$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}
+    if(gameState==='playing'){gameState='paused';firing=false;$('mobile-controls').classList.remove('active');releaseAllTouch();$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}
     else if(gameState==='paused')resumeGame();
   }
   if(e.code==='KeyE')interact();
   if(e.code==='KeyR'&&gameState==='playing')reload();
+  if(e.code==='Space'&&gameState==='playing'&&player.y<=1.681)jumpVelocity=5.3;
+  if(e.code==='KeyC'&&gameState==='playing')crouching=!crouching;
   if(gameState==='playing'&&/^Digit[1-4]$/.test(e.code)){
     const index=Number(e.code.slice(-1))-1;if(weaponInventory[index]){currentWeapon=weaponInventory[index];updateHud();}
   }
   if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
+const movePad=$('move-pad'),moveStick=$('move-stick'),lookZone=$('touch-look-zone');
+let movePointer=null,lookPointer=null,lastLookX=0,lastLookY=0;
+function setStickPointer(e){
+  const rect=movePad.getBoundingClientRect(),radius=rect.width*.34;
+  const dx=e.clientX-(rect.left+rect.width/2),dy=e.clientY-(rect.top+rect.height/2),length=Math.hypot(dx,dy)||1;
+  const scale=Math.min(1,radius/length),sx=dx*scale,sy=dy*scale;
+  moveStick.style.setProperty('--stick-x',sx+'px');moveStick.style.setProperty('--stick-y',sy+'px');
+  for(const code of ['KeyW','KeyA','KeyS','KeyD'])keys.delete(code);
+  if(Math.abs(sy)>radius*.22)keys.add(sy<0?'KeyW':'KeyS');
+  if(Math.abs(sx)>radius*.22)keys.add(sx<0?'KeyA':'KeyD');
+}
+function resetStick(){movePointer=null;for(const code of ['KeyW','KeyA','KeyS','KeyD'])keys.delete(code);moveStick.style.setProperty('--stick-x','0px');moveStick.style.setProperty('--stick-y','0px');}
+movePad.addEventListener('pointerdown',e=>{e.preventDefault();movePointer=e.pointerId;movePad.setPointerCapture(e.pointerId);setStickPointer(e);});
+movePad.addEventListener('pointermove',e=>{if(e.pointerId===movePointer){e.preventDefault();setStickPointer(e);}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])movePad.addEventListener(type,e=>{if(e.pointerId===movePointer)resetStick();});
+lookZone.addEventListener('pointerdown',e=>{e.preventDefault();lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;lookZone.setPointerCapture(e.pointerId);});
+lookZone.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;e.preventDefault();yaw-=(e.clientX-lastLookX)*settings.sensitivity*2.8;pitch-=(e.clientY-lastLookY)*settings.sensitivity*2.8;pitch=Math.max(-1.35,Math.min(1.35,pitch));lastLookX=e.clientX;lastLookY=e.clientY;});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])lookZone.addEventListener(type,e=>{if(e.pointerId===lookPointer)lookPointer=null;});
+function releaseTouchAction(action){if(action==='fire')firing=false;if(action==='aim')aiming=false;if(action==='crouch')crouching=false;if(action==='sprint')keys.delete('ShiftLeft');}
+document.querySelectorAll('[data-touch]').forEach(button=>{
+  const actionName=button.dataset.touch;
+  button.addEventListener('pointerdown',e=>{
+    e.preventDefault();button.setPointerCapture?.(e.pointerId);button.classList.add('is-active');
+    if(actionName==='fire'){firing=true;rayShoot();fireTimer=currentWeapon.rate;}
+    if(actionName==='aim')aiming=true;
+    if(actionName==='jump'&&player.y<=1.681)jumpVelocity=5.3;
+    if(actionName==='crouch')crouching=true;
+    if(actionName==='sprint')keys.add('ShiftLeft');
+    if(actionName==='reload')reload();
+    if(actionName==='interact')interact();
+    if(actionName==='swap'&&weaponInventory.length>1){currentWeapon=weaponInventory[(weaponInventory.indexOf(currentWeapon)+1)%weaponInventory.length];updateHud();}
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>{releaseTouchAction(actionName);button.classList.remove('is-active');});
+});
+function releaseAllTouch(){resetStick();firing=false;aiming=false;crouching=false;keys.delete('ShiftLeft');}
+window.addEventListener('blur',releaseAllTouch);
 document.addEventListener('mousemove',e=>{
   if(gameState!=='playing'||document.pointerLockElement!==canvas)return;
   yaw-=e.movementX*settings.sensitivity;
@@ -742,15 +788,16 @@ document.addEventListener('mousemove',e=>{
   pitch=Math.max(-1.45,Math.min(1.45,pitch));
 });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('mousedown',e=>{if(gameState!=='playing')return;if(document.pointerLockElement!==canvas){canvas.requestPointerLock?.();return;}if(e.button===0){firing=true;fireTimer=0;}if(e.button===2)aiming=true;});
+canvas.addEventListener('mousedown',e=>{if(gameState!=='playing'||isTouchDevice)return;if(document.pointerLockElement!==canvas){canvas.requestPointerLock?.();return;}if(e.button===0){firing=true;fireTimer=0;}if(e.button===2)aiming=true;});
 document.addEventListener('mouseup',e=>{if(e.button===0)firing=false;if(e.button===2)aiming=false;});
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==canvas&&gameState==='playing'){
-    gameState='paused';firing=false;$('pause-screen').classList.remove('hidden');
+    gameState='paused';firing=false;$('mobile-controls').classList.remove('active');$('pause-screen').classList.remove('hidden');
   }
 });
-window.addEventListener('blur',()=>{keys.clear();firing=false;if(gameState==='playing'){gameState='paused';$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(renderer){renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));}});
+window.addEventListener('blur',()=>{keys.clear();firing=false;if(gameState==='playing'){gameState='paused';$('mobile-controls').classList.remove('active');$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(renderer){renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,isTouchDevice?1.25:1.6));}});
 if(!settings.fog)scene.fog=null;
 camera.position.set(5,3.2,14);
 render();
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register(new URL('../service-worker.js',import.meta.url)).catch(error=>console.warn('No se pudo registrar el modo sin conexión.',error));
