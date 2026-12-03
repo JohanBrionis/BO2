@@ -1,0 +1,9 @@
+{
+  "name": "ultima-guardia-terminal-cero",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototipo local de supervivencia FPS en una terminal abandonada.",
+  "type": "module",
+  "scripts": { "start": "node tools/server.mjs" },
+  "dependencies": { "three": "0.180.0" }
+}
