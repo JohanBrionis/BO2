@@ -59,6 +59,7 @@ const settings = loadSettings();
 let gameState = 'menu';
 let yaw = 0, pitch = -0.04;
 let firing = false, fireTimer = 0, reloadTimer = 0, damageTimer = 0, roundBannerTimer = 0;
+let reloadingWeapon = null;
 let spawnTimer = 0, round = 0, pendingSpawns = 0, kills = 0, points = 500;
 let health = 100, lastHit = 0, activeInteractable = null;
 let audioContext = null, ambientGain = null, ambienceNodes = [];
@@ -278,7 +279,7 @@ function beginGame() {
 function resetGame() {
   for(const z of zombies) scene.remove(z.group);
   zombies.length=0;points=500;health=100;kills=0;round=0;pendingSpawns=0;spawnTimer=0;
-  player.set(0,1.68,8.7);yaw=0;pitch=-.04;weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];
+  player.set(0,1.68,8.7);yaw=0;pitch=-.04;weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
   for(const i of interactables){if(i.kind==='door'){i.collider.open=false;i.mesh.visible=true;if(!blockers.includes(i.collider))blockers.push(i.collider);}i.available=true;}
   syncHud();
 }
@@ -326,7 +327,6 @@ function rayShoot() {
     }
   }
   sound(150+Math.random()*60,.065,'square',.045);
-  if(currentWeapon.mag===0&&currentWeapon.reserve>0)reloadTimer=.45;
   updateHud();
 }
 function killZombie(z) {
@@ -350,8 +350,7 @@ function spawnDust(p) {
 }
 function reload() {
   if(reloadTimer>0||currentWeapon.mag===currentWeapon.magSize||currentWeapon.reserve<=0)return;
-  reloadTimer=1.1;sound(260,.09,'triangle',.05);
-  setTimeout(()=>{if(gameState!=='playing')return;const need=currentWeapon.magSize-currentWeapon.mag;const take=Math.min(need,currentWeapon.reserve);currentWeapon.mag+=take;currentWeapon.reserve-=take;updateHud();},1100);
+  reloadTimer=1.1;reloadingWeapon=currentWeapon;sound(260,.09,'triangle',.05);
 }
 function closestInteractable() {
   let best=null,dist=3.2;
@@ -403,7 +402,7 @@ function damagePlayer(amount) {
 function update(dt,time) {
   if(gameState==='playing'){
     if(roundBannerTimer>0){roundBannerTimer-=dt;if(roundBannerTimer<=0)$('round-banner').classList.add('hidden');}
-    if(reloadTimer>0)reloadTimer-=dt;
+    if(reloadTimer>0){reloadTimer-=dt;if(reloadTimer<=0&&reloadingWeapon){const gun=reloadingWeapon;const need=gun.magSize-gun.mag;const take=Math.min(need,gun.reserve);gun.mag+=take;gun.reserve-=take;reloadingWeapon=null;updateHud();}}
     if(spawnTimer>0){spawnTimer-=dt;if(spawnTimer<=0&&pendingSpawns>0){spawnZombie();pendingSpawns--;spawnTimer=Math.max(.42,1.2-round*.018);}}
     if(pendingSpawns===0&&zombies.length===0&&round>0){$('wave-status').textContent='ZONA EN CALMA';spawnTimer=1.7;round=-Math.abs(round);}
     if(round<0&&spawnTimer<=0){round=Math.abs(round);startRound();}
