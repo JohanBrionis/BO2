@@ -17,11 +17,14 @@ Objetivo: un FPS de supervivencia 3D local, jugable sin Internet y construido co
 - Niebla azul gris a una densidad que conserva siluetas, luces cálidas, charcos y bruma de suelo.
 - Comprobar el flujo de menú/pausa y la partida en un navegador con WebGL habilitado.
 
-## Fase 2 — Arte y lectura de combate
+## Fase 2 — Arte y lectura de combate (en curso)
 
 - Texturas originales locales para asfalto, concreto, metal oxidado y pintura del autobús.
-- Ilustración original para el menú, señalética del mapa, sprites de niebla, polvo e impactos.
-- Mejorar el modelo del enemigo, animaciones de caminar/ataque y feedback de impactos, recarga y compra.
+- Ilustración original para el menú, señalética del mapa y sprites locales de niebla, polvo, brasas e impacto.
+- Rig jerárquico del zombi con pelvis, columna, pecho, cabeza, brazos, antebrazos, muslos y tibias; ciclos de marcha y embestida.
+- Primer modelo de arma en primera persona: M1911 de baja poligonización, modelada con geometría propia y sin extraer recursos de BO2.
+- Animaciones de balanceo, retroceso, fogonazo, recarga, apuntado y FOV; feedback de impacto, daño, puntuación y cambio de ronda.
+- HUD inspirado por las referencias: puntos arriba a la derecha, ronda abajo a la izquierda y cargador/reserva abajo a la derecha.
 - Añadir más elementos de estación que sirvan como referencias visuales sin bloquear las rutas.
 
 ## Fase 3 — Sistemas de supervivencia

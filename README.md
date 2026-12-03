@@ -28,9 +28,9 @@ Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mi
 
 ## Estado actual
 
-Prototipo 0.2: arena compacta alrededor de la terminal, el andén y el autobús; circuito central más despejado; colisión del autobús corregida; enemigos que buscan la ruta libre con un campo de navegación; movimiento FPS, sprint, apuntado con clic derecho, recarga y cambio de arma con 1–4. Incluye rondas, puntos, salud, compras, caja aleatoria y mejora.
+Prototipo 0.3: arena compacta alrededor de la terminal, el andén y el autobús; circuito central más despejado; colisión del autobús corregida; enemigos que buscan la ruta libre con un campo de navegación; movimiento FPS, sprint, apuntado con clic derecho, recarga y cambio de arma con 1–4. La M1911 inicial muestra 8/24; el modelo de primera persona, la animación de recarga/retroceso y los efectos de puntos, daño y ronda están construidos localmente. Incluye rondas, puntos, salud, compras, caja aleatoria y mejora.
 
-La imagen del menú, las texturas de asfalto, concreto, metal y autobús, la señal de la terminal y los sprites de bruma, polvo e impactos se sirven desde `assets/`. No se cargan recursos de Internet. Los modelos de zombis y parte de la escenografía siguen siendo geometría de prototipo; animación de arte final, barricadas, enemigos especiales y el arsenal completo se trabajarán por fases. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
+La imagen del menú, las texturas de asfalto, concreto, metal y autobús, la señal de la terminal y los sprites de bruma, polvo e impactos se sirven desde `assets/`. No se cargan recursos de Internet. El zombi usa un rig jerárquico de huesos con marcha y embestida; su malla aún es de baja poligonización. La M1911 y la HUD son diseños originales inspirados por la disposición de las referencias, no archivos extraídos de BO2. Barricadas, enemigos especiales y arsenal completo se trabajarán por fases. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Estructura
 

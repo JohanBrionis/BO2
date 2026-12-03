@@ -2,3 +2,31 @@
 
 .hud.aiming .crosshair{transform:translate(-50%,-50%) scale(.62);opacity:.6}.hud.aiming .crosshair i{height:3px}.hud.aiming .crosshair i:nth-child(3),.hud.aiming .crosshair i:nth-child(4){width:3px}
 .screen-menu{isolation:isolate}.menu-button{min-height:50px}.menu-button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}.panel-copy p{margin:0 0 12px}
+
+/* Round-based HUD and animated first-person feedback. */
+.hud-top{top:26px}
+.hud-status{top:9px}
+.points-block strong{font-size:25px;color:#f0eee6;text-shadow:0 2px 12px #000}
+.survival-readout{display:flex;align-items:flex-end;gap:20px}
+.round-readout{display:flex;flex-direction:column;gap:0;min-width:48px}
+.round-readout small{font-size:8px;letter-spacing:.2em;color:#c7a781}
+.round-readout strong{font-family:Impact,'Arial Narrow',sans-serif;font-size:56px;font-weight:500;line-height:.82;color:#b63831;text-shadow:2px 3px 0 #35110f,0 0 18px #9d3128aa}
+.health-readout{margin-bottom:1px}
+.weapon-readout{min-width:172px}
+.weapon-readout>strong{font-size:14px;color:#f0eee6;text-shadow:0 2px 10px #000}
+.weapon-readout .ammo-row{grid-column:1/-1;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;font-family:Impact,'Arial Narrow',sans-serif;font-size:32px;line-height:1;text-shadow:0 2px 12px #000}
+.weapon-readout .ammo-row b{font-weight:500;color:#f1eee5}
+.weapon-readout .ammo-row i{font-size:23px;font-style:normal;color:#b7b4ac}
+.weapon-readout .ammo-row span{font-size:21px;color:#c3c1b9}
+.points-pop{animation:pointsPop .24s ease-out}
+.hud.new-wave .round-readout strong{animation:roundPulse .56s ease-out}
+.hud.under-fire .damage-flash{animation:damagePulse .23s ease-out}
+#game.damage-shake{animation:screenShake .22s ease-out}
+.crosshair.hit-confirmed i{background:#f5d7c2;box-shadow:0 0 7px #ff7648}
+.crosshair.hit-confirmed b{background:#e25945;transform:scale(1.7)}
+@keyframes pointsPop{0%{transform:scale(1);color:#fff}45%{transform:scale(1.22);color:#f2bc6c}100%{transform:scale(1);color:#f0eee6}}
+@keyframes roundPulse{0%{transform:scale(1);text-shadow:2px 3px 0 #35110f}42%{transform:scale(1.22);text-shadow:0 0 26px #f65d48}100%{transform:scale(1);text-shadow:2px 3px 0 #35110f}}
+@keyframes damagePulse{0%{opacity:.1}35%{opacity:.92}100%{opacity:0}}
+@keyframes screenShake{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,1px)}55%{transform:translate(2px,-2px)}78%{transform:translate(-1px,1px)}}
+@media(max-width:650px){.hud-bottom{left:18px;right:18px;bottom:32px}.survival-readout{gap:12px}.round-readout strong{font-size:45px}.weapon-readout{min-width:130px}.weapon-readout .ammo-row{font-size:28px}.health-readout>div:nth-child(2){width:68px}}
+@media(prefers-reduced-motion:reduce){.points-pop,.new-wave .round-readout strong,.under-fire .damage-flash,#game.damage-shake{animation:none!important}}
