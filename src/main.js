@@ -26,6 +26,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8d9998);
 scene.fog = new THREE.FogExp2(0x7a8581, 0.022);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 90);
+const movementForward = new THREE.Vector3();
 const clock = new THREE.Clock();
 const world = new THREE.Group();
 scene.add(world);
@@ -489,13 +490,22 @@ function update(dt,time) {
     if(spawnTimer>0){spawnTimer-=dt;if(spawnTimer<=0&&pendingSpawns>0){spawnZombie();pendingSpawns--;spawnTimer=Math.max(.42,1.2-round*.018);}}
     if(pendingSpawns===0&&zombies.length===0&&round>0){$('wave-status').textContent='ZONA EN CALMA';spawnTimer=1.7;round=-Math.abs(round);}
     if(round<0&&spawnTimer<=0){round=Math.abs(round);startRound();}
+    // Apply the latest mouse yaw before calculating movement for this frame.
+    syncCamera();
     const forward=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0);
     const side=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);
     if(forward||side){
       const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?6.6:4.4;
       const len=Math.hypot(forward,side)||1;
-      const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt/len;
-      const dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed*dt/len;
+      // Use the camera's actual horizontal basis so movement follows what the
+      // player sees, regardless of yaw. Camera forward points along local -Z.
+      camera.getWorldDirection(movementForward);
+      movementForward.y=0;
+      movementForward.normalize();
+      const rightX=-movementForward.z;
+      const rightZ=movementForward.x;
+      const dx=(movementForward.x*forward+rightX*side)*speed*dt/len;
+      const dz=(movementForward.z*forward+rightZ*side)*speed*dt/len;
       moveWithCollision(player,dx,dz,.34);
     }
     syncCamera();
