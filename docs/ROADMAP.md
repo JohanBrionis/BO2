@@ -1,21 +1,42 @@
-# Ruta de desarrollo
+# Ruta de desarrollo — Última Guardia
 
-## Hecho en el prototipo 0.1
+Objetivo: un FPS de supervivencia 3D local, jugable sin Internet y construido con arte original. El primer mapa es una arena compacta inspirada en una terminal de carretera; no reutiliza modelos, música, nombres de armas ni mapas extraídos de otros juegos.
 
-- Escena WebGL con geometría original de terminal, andén, patio y autobús.
-- Cámara FPS, movimiento, colisiones y controles de teclado/ratón.
-- Menú principal, opciones, ayuda de controles, créditos y pausa.
-- Niebla, iluminación de emergencia y audio ambiental sintetizado.
-- Enemigo básico, disparo, daño, rondas, puntos y pantalla de derrota.
-- Dos puertas de compra, compras de armas, caja aleatoria y mejora de arma.
-- Preferencias guardadas localmente y biblioteca Three.js servida desde el proyecto.
+## Fase 0 — Base local y flujo de partida (completada)
 
-## Siguientes hitos
+- Inicio desde `Iniciar_Ultima_Guardia.bat` sin instalar Node ni permisos de administrador.
+- Three.js empaquetado en el proyecto; el servidor local entrega HTML, módulos y recursos con sus tipos MIME.
+- Menú principal, opciones, controles, créditos, pausa, reinicio y derrota.
+- Estado de partida, rondas, puntos, salud, munición, compras, caja aleatoria y mejora.
 
-1. Revisar el recorrido y el balance de la arena; mejorar navegación y colisiones de enemigos.
-2. Separar sistemas de juego en módulos y trasladar estadísticas a archivos de datos.
-3. Añadir recarga y cambio de armas con animaciones, feedback y reglas completas.
-4. Expandir el catálogo hasta las 38 armas originales, usando recursos temporales etiquetados.
-5. Añadir barricadas, objetos de apoyo y enemigos adicionales.
-6. Reemplazar geometría temporal por arte, animación y sonido originales optimizados.
-7. Revisar rendimiento, controles táctiles y empaquetado opcional de escritorio.
+## Fase 1 — Arena legible y controles FPS (en curso)
+
+- Mantener despejado el circuito central entre patio, autobús y andén; ubicar compras en laterales accesibles.
+- Colisiones con posición de mundo correcta, movimiento sin atascarse en esquinas y campo de navegación para los enemigos.
+- Teclado y ratón con sprint, apuntado al usar clic derecho, recarga, interacción y selección de armas por 1–4.
+- Niebla azul gris a una densidad que conserva siluetas, luces cálidas, charcos y bruma de suelo.
+- Comprobar el flujo de menú/pausa y la partida en un navegador con WebGL habilitado.
+
+## Fase 2 — Arte y lectura de combate
+
+- Texturas originales locales para asfalto, concreto, metal oxidado y pintura del autobús.
+- Ilustración original para el menú, señalética del mapa, sprites de niebla, polvo e impactos.
+- Mejorar el modelo del enemigo, animaciones de caminar/ataque y feedback de impactos, recarga y compra.
+- Añadir más elementos de estación que sirvan como referencias visuales sin bloquear las rutas.
+
+## Fase 3 — Sistemas de supervivencia
+
+- Balancear daño, cadencia, munición y economía con partidas observadas en varias rondas.
+- Completar arsenal original por categorías, con modelos, sonidos y valores de juego propios.
+- Mejorar caja aleatoria, drops, barricadas y tipos de enemigo de forma incremental.
+- Persistencia local de ajustes y récord; asegurar reinicio completo del estado de la partida.
+
+## Fase 4 — Optimización y plataformas
+
+- Medir rendimiento y memoria; reducir resolución dinámica si hace falta.
+- Controles táctiles, interfaz adaptable y perfil de calidad baja para móvil.
+- Empaquetado opcional para escritorio y guía de distribución del proyecto offline.
+
+## Criterio para cerrar cada fase
+
+La fase se cierra al verificar sus rutas principales en navegador local, comprobar que los recursos se cargan desde archivos incluidos y resolver los bloqueos que impidan avanzar o combatir. Las cifras de armas y el contenido se amplían después de que el circuito base sea consistente.

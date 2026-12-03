@@ -24,7 +24,7 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8d9998);
-scene.fog = new THREE.FogExp2(0x7a8581, 0.041);
+scene.fog = new THREE.FogExp2(0x7a8581, 0.022);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 90);
 const clock = new THREE.Clock();
 const world = new THREE.Group();
@@ -54,22 +54,46 @@ const mats = {
   eyes: new THREE.MeshBasicMaterial({ color: 0xd06a36 })
 };
 
+// All art is loaded from the project so the game remains playable offline.
+const localTextureLoader = new THREE.TextureLoader();
+function applyLocalTexture(material, path, repeatX = 1, repeatY = 1, tint = 0xffffff) {
+  localTextureLoader.load(new URL(path, import.meta.url).href, (texture) => {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    material.map = texture;
+    material.color.set(tint);
+    material.needsUpdate = true;
+  });
+}
+const spriteTextures = {
+  dust: localTextureLoader.load(new URL('../assets/sprites/dust.svg', import.meta.url).href),
+  impact: localTextureLoader.load(new URL('../assets/sprites/impact.svg', import.meta.url).href)
+};
+applyLocalTexture(mats.asphalt, '../assets/textures/asphalt.svg', 12, 10, 0xffffff);
+applyLocalTexture(mats.concrete, '../assets/textures/concrete.svg', 5, 4, 0xffffff);
+applyLocalTexture(mats.wall, '../assets/textures/concrete.svg', 2.5, 1.5, 0xd5d4c8);
+applyLocalTexture(mats.rust, '../assets/textures/oxidized-metal.svg', 1.4, 1.5, 0xc3a28a);
+applyLocalTexture(mats.bus, '../assets/textures/bus-paint.svg', 2.2, 1.4, 0xe7e5cf);
+
 const blockers = [];
 const interactables = [];
 const raycaster = new THREE.Raycaster();
 const screenCenter = new THREE.Vector2(0, 0);
 const zombies = [];
 const particles = [];
+const ambientSprites = [];
 const keys = new Set();
 const settings = loadSettings();
 let gameState = 'menu';
 let yaw = 0, pitch = -0.04;
-let firing = false, fireTimer = 0, reloadTimer = 0, damageTimer = 0, roundBannerTimer = 0;
+let firing = false, aiming = false, fireTimer = 0, reloadTimer = 0, damageTimer = 0, roundBannerTimer = 0;
 let reloadingWeapon = null;
 let spawnTimer = 0, round = 0, pendingSpawns = 0, kills = 0, points = 500;
 let health = 100, lastHit = 0, activeInteractable = null;
 let audioContext = null, ambientGain = null, ambienceNodes = [];
 let interactionNotice = '', noticeTimer = 0;
+let navRefresh = 0;
 
 const weaponCatalog = {
   sidearm: { name: 'PATRULLA-9', category: 'ARMA PRINCIPAL', damage: 42, rate: 0.34, magSize: 12, mag: 12, reserve: 96, spread: 0.006, price: 0 },
@@ -124,6 +148,11 @@ function buildStation() {
   box(world, -5.55, 1.65, -2.0, 8.9, 3.3, 0.34, mats.darkWall, { block: true });
   box(world, 5.55, 1.65, -2.0, 8.9, 3.3, 0.34, mats.darkWall, { block: true });
   box(world, 0, 4.1, -6.2, 19.9, 0.38, 9.8, mats.darkWall, { shadow: false });
+  localTextureLoader.load(new URL('../assets/sprites/station-sign.svg',import.meta.url).href,texture=>{
+    texture.colorSpace=THREE.SRGBColorSpace;
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.2,1.25),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
+    sign.position.set(0,4.85,-10.68);world.add(sign);
+  });
   // Columns, beams, broken windows and service counter.
   for (const x of [-8.8, -5.2, 5.2, 8.8]) {
     box(world, x, 2.7, -2.5, 0.34, 5.4, 0.45, mats.rust, { block: true });
@@ -150,7 +179,9 @@ function buildStation() {
   }
   // Abandoned bus: readable silhouette, original blockout.
   const bus = new THREE.Group(); world.add(bus); bus.position.set(7.2, 0, 7.4); bus.rotation.y = -0.07;
-  box(bus, 0, 1.65, 0, 3.5, 3.25, 8.2, mats.bus, { block: true });
+  box(bus, 0, 1.65, 0, 3.5, 3.25, 8.2, mats.bus);
+  // Explicit world-space collider (the bus is a nested, rotated group).
+  blockers.push({x:7.2,z:7.4,hx:2.05,hz:4.35,mesh:bus});
   box(bus, 0, 3.02, -0.4, 3.24, 0.18, 6.7, mats.rust);
   for (const z of [-3.15, -1.3, 0.7, 2.7]) {
     box(bus, 1.765, 2.12, z, 0.07, 0.85, 1.45, mats.glass);
@@ -178,12 +209,16 @@ function buildStation() {
   lamps.push(makeLight(6.8, 3.7, -2.6, 0xf0a553, 5, 9));
   lamps.push(makeLight(0, 4.1, 3.9, 0xb1c9bb, 7, 15));
   lamps.push(makeLight(8.3, 2.9, 7.5, 0xd98c4f, 5, 8));
-  addDoor(-6.2, -1.85, 'REJA DEL ANDÉN', 750, 0.75);
-  addDoor(6.2, -1.85, 'ACCESO A TAQUILLAS', 1000, -0.75);
-  addBuy('PATRULLA DE ARMAS', 5.35, 0.45, weaponCatalog.scattergun.price, weaponCatalog.scattergun);
-  addBuy('FARO-45', -8.1, 5.0, weaponCatalog.smg.price, weaponCatalog.smg);
-  addBoxMachine(-6.3, -7.9);
-  addPackMachine(6.4, -7.7);
+  const haze=localTextureLoader.load(new URL('../assets/sprites/fog-wisp.svg',import.meta.url).href);
+  for(const [x,y,z,s] of [[-7,.48,1.8,5.4],[2,.36,5.5,6.4],[10,.42,1.2,5.8],[-1,.3,-1.3,4.6]]){
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:haze,color:0xb9c4bd,transparent:true,opacity:.15,depthWrite:false,blending:THREE.AdditiveBlending}));
+    sprite.position.set(x,y,z);sprite.scale.set(s,s*.38,1);scene.add(sprite);ambientSprites.push({sprite,baseY:y,phase:Math.random()*6});
+  }
+  // Purchases sit beside the main loop, never across the center route.
+  addBuy('MARTILLO-12', -8.1, -3.4, weaponCatalog.scattergun.price, weaponCatalog.scattergun);
+  addBuy('FARO-45', -8.1, 6.4, weaponCatalog.smg.price, weaponCatalog.smg);
+  addBoxMachine(8.2, -7.5);
+  addPackMachine(8.2, -1.0);
 }
 function addDoor(x,z,label,price,side) {
   const gate = new THREE.Group(); world.add(gate); gate.position.set(x,0,z);
@@ -199,6 +234,7 @@ function addBuy(name,x,z,price,weapon) {
   box(group,0,1.55,.17,.78,.55,.07,mats.amber);
   const icon=box(group,0,1.05,.22,.55,.08,.11,mats.metal);icon.rotation.z=-.2;
   cylinder(group,0,.12,0,.36,.18,mats.rust,8);
+  blockers.push({x,z,hx:.48,hz:.3,mesh:group});
   addInteractable('buy',name,x,z,price,group,{weapon});
 }
 function addBoxMachine(x,z) {
@@ -207,6 +243,7 @@ function addBoxMachine(x,z) {
   box(group,0,1.63,.51,1.1,.7,.08,mats.amber);
   box(group,0,.48,.51,.6,.12,.08,mats.metal);
   cylinder(group,0,.12,0,.5,.18,mats.rust,10);
+  blockers.push({x,z,hx:.72,hz:.58,mesh:group});
   addInteractable('box','CAJA DE SUMINISTROS',x,z,950,group);
 }
 function addPackMachine(x,z) {
@@ -215,6 +252,7 @@ function addPackMachine(x,z) {
   box(group,0,1.6,.55,1.12,.72,.08,mats.amber);
   box(group,0,.55,.55,.82,.12,.08,mats.rust);
   cylinder(group,0,.12,0,.56,.18,mats.darkWall,10);
+  blockers.push({x,z,hx:.76,hz:.64,mesh:group});
   addInteractable('upgrade','TALLER DE CAMPO',x,z,5000,group);
 }
 buildStation();
@@ -239,6 +277,43 @@ function moveWithCollision(pos,dx,dz,r=.38) {
   if(!collisionAt(pos.x,nz,r)) pos.z=nz;
 }
 
+const navStep=.7,navMinX=-15.05,navMinZ=-14.05,navWidth=43,navHeight=41;
+let navDistance=new Int16Array(navWidth*navHeight).fill(-1);
+function navIndex(x,z){
+  const cx=Math.max(0,Math.min(navWidth-1,Math.floor((x-navMinX)/navStep)));
+  const cz=Math.max(0,Math.min(navHeight-1,Math.floor((z-navMinZ)/navStep)));
+  return cz*navWidth+cx;
+}
+function rebuildNavigation(){
+  navDistance.fill(-1);
+  let start=navIndex(player.x,player.z);
+  if(collisionAt(navMinX+(start%navWidth+.5)*navStep,navMinZ+(Math.floor(start/navWidth)+.5)*navStep,.25)){
+    let found=-1;
+    for(let radius=1;radius<5&&found<0;radius++)for(let dz=-radius;dz<=radius&&found<0;dz++)for(let dx=-radius;dx<=radius;dx++){
+      const i=start+dz*navWidth+dx,x=navMinX+(i%navWidth+.5)*navStep,z=navMinZ+(Math.floor(i/navWidth)+.5)*navStep;
+      if(i>=0&&i<navDistance.length&&!collisionAt(x,z,.25)){found=i;break;}
+    }
+    if(found>=0)start=found;
+  }
+  const queue=new Int32Array(navDistance.length),free=(i)=>{
+    const x=navMinX+(i%navWidth+.5)*navStep,z=navMinZ+(Math.floor(i/navWidth)+.5)*navStep;
+    return i>=0&&i<navDistance.length&&navDistance[i]<0&&!collisionAt(x,z,.25);
+  };
+  let head=0,tail=0;navDistance[start]=0;queue[tail++]=start;
+  while(head<tail){const i=queue[head++],x=i%navWidth,z=(i/navWidth)|0;
+    for(const n of [x>0?i-1:-1,x<navWidth-1?i+1:-1,z>0?i-navWidth:-1,z<navHeight-1?i+navWidth:-1])if(n>=0&&free(n)){navDistance[n]=navDistance[i]+1;queue[tail++]=n;}
+  }
+}
+function navigationDirection(x,z){
+  const i=navIndex(x,z),gx=i%navWidth,gz=(i/navWidth)|0;
+  let best=i,bestD=navDistance[i];
+  for(const n of [gx>0?i-1:-1,gx<navWidth-1?i+1:-1,gz>0?i-navWidth:-1,gz<navHeight-1?i+navWidth:-1])
+    if(n>=0&&navDistance[n]>=0&&navDistance[n]<bestD){best=n;bestD=navDistance[n];}
+  if(best===i||bestD<0)return{x:0,z:0};
+  const tx=navMinX+(best%navWidth+.5)*navStep,tz=navMinZ+(Math.floor(best/navWidth)+.5)*navStep;
+  const dx=tx-x,dz=tz-z,l=Math.hypot(dx,dz)||1;return{x:dx/l,z:dz/l};
+}
+
 function makeZombie(x,z) {
   const group=new THREE.Group();scene.add(group);group.position.set(x,0,z);
   const torso=box(group,0,1.05,0,.65,1.05,.4,mats.enemy);
@@ -257,9 +332,10 @@ function makeZombie(x,z) {
   zombies.push(zombie);
 }
 function spawnZombie() {
-  const spots=[[-13,12],[13,11],[-13,-1],[13,-2],[-12,-10],[12,-10],[-3,14],[3,14]];
-  let p=spots[Math.floor(Math.random()*spots.length)];
-  if(Math.hypot(player.x-p[0],player.z-p[1])<8)p=spots[(spots.indexOf(p)+3)%spots.length];
+  // Spawn on the open perimeter loop. Avoids placing enemies behind walls or props.
+  const spots=[[-14,12],[14,12],[-14,7],[14,6],[-14,-4],[14,-5],[-11,13],[2,13],[11,13],[-14,0],[14,0]];
+  const candidates=spots.filter(([x,z])=>Math.hypot(player.x-x,player.z-z)>7&&!collisionAt(x,z,.45));
+  const p=(candidates.length?candidates:spots)[Math.floor(Math.random()*(candidates.length||spots.length))];
   makeZombie(p[0],p[1]);
 }
 function startRound() {
@@ -289,7 +365,7 @@ function beginGame() {
 function resetGame() {
   for(const z of zombies) scene.remove(z.group);
   zombies.length=0;points=500;health=100;kills=0;round=0;pendingSpawns=0;spawnTimer=0;
-  player.set(0,1.68,8.7);yaw=0;pitch=-.04;weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
+  player.set(0,1.68,8.7);yaw=0;pitch=-.04;aiming=false;weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
   for(const i of interactables){if(i.kind==='door'){i.collider.open=false;i.mesh.visible=true;if(!blockers.includes(i.collider))blockers.push(i.collider);}i.available=true;}
   syncHud();
 }
@@ -316,10 +392,7 @@ function rayShoot() {
   const pellets=currentWeapon.pellets||1;
   let awarded=0;
   for(let i=0;i<pellets;i++){
-    raycaster.setFromCamera(screenCenter,camera);
-    raycaster.ray.direction.x+=(Math.random()-.5)*currentWeapon.spread;
-    raycaster.ray.direction.y+=(Math.random()-.5)*currentWeapon.spread;
-    raycaster.ray.direction.normalize();
+    raycaster.setFromCamera(new THREE.Vector2((Math.random()-.5)*currentWeapon.spread,(Math.random()-.5)*currentWeapon.spread),camera);
     const targets=[];
     for(const z of zombies)if(z.alive)targets.push(z.group);
     const hits=raycaster.intersectObjects([...targets,...world.children],true);
@@ -348,15 +421,15 @@ function killZombie(z) {
 }
 function impact(p) {
   if(settings.reduced)return;
-  const geo=new THREE.SphereGeometry(.035,6,5);
-  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xc18c5a}));
-  mesh.position.copy(p);scene.add(mesh);particles.push({mesh,life:.12});
+  const mesh=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTextures.impact,color:0xd9b58e,transparent:true,depthWrite:false,opacity:.82}));
+  mesh.position.copy(p);mesh.scale.set(.42,.42,1);scene.add(mesh);particles.push({mesh,life:.24,sprite:true});
 }
 function spawnDust(p) {
   if(settings.reduced)return;
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),new THREE.MeshBasicMaterial({color:0x77736a,transparent:true,opacity:.65}));
+  let m;
+  m=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTextures.dust,color:0xc7b99c,transparent:true,opacity:.62,depthWrite:false}));
   m.position.set(p.x+(Math.random()-.5)*.4,.8+Math.random(),p.z+(Math.random()-.5)*.4);scene.add(m);
-  particles.push({mesh:m,life:.35,drift:new THREE.Vector3((Math.random()-.5)*.8,.3+Math.random(),(Math.random()-.5)*.8)});
+  m.scale.set(.5,.5,1);particles.push({mesh:m,life:.55,sprite:true,drift:new THREE.Vector3((Math.random()-.5)*.8,.3+Math.random(),(Math.random()-.5)*.8)});
 }
 function reload() {
   if(reloadTimer>0||currentWeapon.mag===currentWeapon.magSize||currentWeapon.reserve<=0)return;
@@ -426,6 +499,9 @@ function update(dt,time) {
       moveWithCollision(player,dx,dz,.34);
     }
     syncCamera();
+    const targetFov=aiming?62:76;
+    camera.fov+= (targetFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();
+    $('hud').classList.toggle('aiming',aiming);
     if(firing){fireTimer-=dt;if(fireTimer<=0){rayShoot();fireTimer=currentWeapon.rate;}}
     activeInteractable=closestInteractable();
     if(activeInteractable){
@@ -433,19 +509,23 @@ function update(dt,time) {
       $('interact-prompt').classList.remove('hidden');
     }else if(noticeTimer<=0)$('interact-prompt').classList.add('hidden');
     if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0&&activeInteractable)$('interact-label').textContent=activeInteractable.label+' · '+activeInteractable.price;}
+    navRefresh-=dt;
+    if(navRefresh<=0){rebuildNavigation();navRefresh=.3;}
     for(const z of [...zombies]){
       if(!z.alive)continue;
       z.attack=Math.max(0,z.attack-dt);z.phase+=dt*5;
       const dx=player.x-z.group.position.x,dz=player.z-z.group.position.z,d=Math.hypot(dx,dz)||.001;
       if(d>1.25){
-        let mx=dx/d*z.speed*dt,mz=dz/d*z.speed*dt;
-        const nextX=z.group.position.x+mx,nextZ=z.group.position.z+mz;
-        if(collisionAt(nextX,nextZ,.31)){
-          const leftX=z.group.position.x+(-dz/d)*z.speed*dt,leftZ=z.group.position.z+(dx/d)*z.speed*dt;
-          const rightX=z.group.position.x+(dz/d)*z.speed*dt,rightZ=z.group.position.z+(-dx/d)*z.speed*dt;
-          if(!collisionAt(leftX,leftZ,.31)){mx=leftX-z.group.position.x;mz=leftZ-z.group.position.z;}
-          else if(!collisionAt(rightX,rightZ,.31)){mx=rightX-z.group.position.x;mz=rightZ-z.group.position.z;}
-          else{mx=0;mz=0;}
+        const desired=navigationDirection(z.group.position.x,z.group.position.z);
+        let vx=desired.x, vz=desired.z;
+        if(vx===0&&vz===0){vx=dx/d;vz=dz/d;}
+        let mx=vx*z.speed*dt,mz=vz*z.speed*dt;
+        if(collisionAt(z.group.position.x+mx,z.group.position.z+mz,.31)){
+          // Tangential slide makes close corners and bus edges traversable.
+          const a={x:-vz,z:vx},b={x:vz,z:-vx};
+          const av=!collisionAt(z.group.position.x+a.x*z.speed*dt,z.group.position.z+a.z*z.speed*dt,.31);
+          const bv=!collisionAt(z.group.position.x+b.x*z.speed*dt,z.group.position.z+b.z*z.speed*dt,.31);
+          if(av){mx=a.x*z.speed*dt;mz=a.z*z.speed*dt;}else if(bv){mx=b.x*z.speed*dt;mz=b.z*z.speed*dt;}else{mx=0;mz=0;}
         }
         z.group.position.x+=mx;z.group.position.z+=mz;z.group.rotation.y=Math.atan2(dx,dz);
       }else if(z.attack<=0){damagePlayer(15);z.attack=1.05;}
@@ -454,8 +534,9 @@ function update(dt,time) {
     }
   }
   for(const l of lamps){l.phase+=dt;const flicker=(Math.sin(l.phase*5.5)>0.93)?0.25:1;l.light.intensity=(l.light.userData.base||l.light.intensity)*flicker;}
+  for(const haze of ambientSprites){haze.phase+=dt;haze.sprite.position.y=haze.baseY+Math.sin(haze.phase*.32)*.12;haze.sprite.material.opacity=settings.fog?.15:0;}
   if(noticeTimer>0&&gameState!=='playing')noticeTimer=0;
-  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;if(p.drift)p.mesh.position.addScaledVector(p.drift,dt);p.mesh.material.opacity=Math.max(0,p.life*2);if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();particles.splice(i,1);}}
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;if(p.drift)p.mesh.position.addScaledVector(p.drift,dt);p.mesh.material.opacity=Math.max(0,p.life*(p.sprite?1.8:2));if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry?.dispose();p.mesh.material.dispose();particles.splice(i,1);}}
   if(gameState==='menu') { camera.position.set(5+Math.sin(time*.08)*.7,3.2,14); camera.lookAt(0,1.7,-3); }
 }
 function render() {
@@ -490,16 +571,16 @@ function showPanel(type,fromPause=false) {
     content.innerHTML='<label class="setting-row"><span>VOLUMEN GENERAL</span><input id="volume-setting" type="range" min="0" max="1" step="0.05" value="'+settings.master+'"></label><label class="setting-row"><span>SENSIBILIDAD</span><input id="sensitivity-setting" type="range" min="0.0007" max="0.004" step="0.0001" value="'+settings.sensitivity+'"></label><label class="setting-row"><span>NIEBLA</span><input id="fog-setting" type="checkbox" '+(settings.fog?'checked':'')+'></label><label class="setting-row"><span>REDUCIR DESTELLOS</span><input id="reduced-setting" type="checkbox" '+(settings.reduced?'checked':'')+'></label><p class="panel-hint">Los ajustes se guardan en este dispositivo.</p><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
     content.querySelector('#volume-setting').addEventListener('input',e=>{settings.master=Number(e.target.value);if(ambientGain)ambientGain.gain.value=.018*settings.master;saveSettings();});
     content.querySelector('#sensitivity-setting').addEventListener('input',e=>{settings.sensitivity=Number(e.target.value);saveSettings();});
-    content.querySelector('#fog-setting').addEventListener('change',e=>{settings.fog=e.target.checked;scene.fog=settings.fog?new THREE.FogExp2(0x7a8581,.041):null;saveSettings();});
+    content.querySelector('#fog-setting').addEventListener('change',e=>{settings.fog=e.target.checked;scene.fog=settings.fog?new THREE.FogExp2(0x7a8581,.022):null;saveSettings();});
     content.querySelector('#reduced-setting').addEventListener('change',e=>{settings.reduced=e.target.checked;saveSettings();});
   }else if(type==='controls'){
-    title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC</kbd> disparar</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
+    title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC IZQ.</kbd> disparar</p><p><kbd>CLIC DER.</kbd> apuntar &nbsp; <kbd>1–4</kbd> cambiar arma</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
   }else{
     if(type==='graphics'){
       title.textContent='WEBGL NO DISPONIBLE';
       content.innerHTML='<div class="panel-copy"><p>El navegador no pudo iniciar el motor gráfico 3D.</p><p>En Brave o Chrome abre la configuración del sistema y activa “Usar aceleración por hardware cuando esté disponible”; después reinicia el navegador.</p><p>El menú seguirá disponible, pero se necesita WebGL para iniciar una partida.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER AL MENÚ</strong><b>→</b></button>';
     }else{
-      title.textContent='CRÉDITOS';content.innerHTML='<div class="panel-copy"><p>ÚLTIMA GUARDIA: TERMINAL CERO</p><p>Prototipo original de supervivencia FPS.<br>Desarrollado para juego local y sin conexión.</p><p>Motor 3D: Three.js 0.180.0<br>Audio: síntesis generativa Web Audio</p><p>Arte geométrico provisional creado por código.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER</strong><b>→</b></button>';
+      title.textContent='CRÉDITOS';content.innerHTML='<div class="panel-copy"><p>ÚLTIMA GUARDIA: TERMINAL CERO</p><p>Prototipo original de supervivencia FPS.<br>Desarrollado para juego local y sin conexión.</p><p>Motor 3D: Three.js 0.180.0<br>Audio: síntesis generativa Web Audio</p><p>Ilustración y texturas locales originales, con sprites de ambiente y combate.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER</strong><b>→</b></button>';
     }
   }
   panel.dataset.fromPause=String(fromPause);panel.classList.remove('hidden');
@@ -531,6 +612,7 @@ function action(name) {
 document.addEventListener('click',e=>{const button=e.target.closest('[data-action]');if(button){action(button.dataset.action);return;}});
 $('panel-close').addEventListener('click',closePanel);
 document.addEventListener('keydown',e=>{
+  if(e.repeat)return;
   keys.add(e.code);
   if(e.code==='Escape'){
     if(!$('subpanel').classList.contains('hidden')){closePanel();return;}
@@ -539,6 +621,9 @@ document.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyE')interact();
   if(e.code==='KeyR'&&gameState==='playing')reload();
+  if(gameState==='playing'&&/^Digit[1-4]$/.test(e.code)){
+    const index=Number(e.code.slice(-1))-1;if(weaponInventory[index]){currentWeapon=weaponInventory[index];updateHud();}
+  }
   if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
@@ -548,8 +633,9 @@ document.addEventListener('mousemove',e=>{
   pitch-=e.movementY*settings.sensitivity;
   pitch=Math.max(-1.45,Math.min(1.45,pitch));
 });
-canvas.addEventListener('mousedown',e=>{if(gameState!=='playing')return;if(document.pointerLockElement!==canvas){canvas.requestPointerLock?.();return;}if(e.button===0){firing=true;fireTimer=0;}});
-document.addEventListener('mouseup',()=>firing=false);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{if(gameState!=='playing')return;if(document.pointerLockElement!==canvas){canvas.requestPointerLock?.();return;}if(e.button===0){firing=true;fireTimer=0;}if(e.button===2)aiming=true;});
+document.addEventListener('mouseup',e=>{if(e.button===0)firing=false;if(e.button===2)aiming=false;});
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==canvas&&gameState==='playing'){
     gameState='paused';firing=false;$('pause-screen').classList.remove('hidden');

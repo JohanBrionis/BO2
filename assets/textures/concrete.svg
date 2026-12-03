@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <rect width="256" height="256" fill="#77766c"/><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="4" seed="7"/><feColorMatrix values=".48 0 0 0 .16 .48 0 0 0 .16 .48 0 0 0 .15 0 0 0 .24 0"/></filter>
+ <rect width="256" height="256" filter="url(#g)" opacity=".65"/><path d="M42 0l-5 54 18 21-8 66 20 19-6 96M199 0l-9 33 14 20-12 55 13 26-18 37 7 85" fill="none" stroke="#333832" stroke-opacity=".3" stroke-width="3"/>
+ <path d="M0 187q40-23 82-9t87-10 87-8v96H0z" fill="#554f43" opacity=".15"/>
+</svg>
