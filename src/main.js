@@ -1,20 +1,26 @@
 const threeResponse = await fetch(new URL('../vendor/three.module.js.gz', import.meta.url));
 if (!threeResponse.ok) throw new Error('No se pudo cargar la biblioteca 3D local.');
 const threeStream = threeResponse.body.pipeThrough(new DecompressionStream('gzip'));
-const threeModuleURL = URL.createObjectURL(await new Response(threeStream).blob());
+const threeBundle = await new Response(threeStream).arrayBuffer();
+const threeModuleURL = URL.createObjectURL(new Blob([threeBundle], { type: 'text/javascript' }));
 const THREE = await import(threeModuleURL);
 URL.revokeObjectURL(threeModuleURL);
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+} catch (error) {
+  console.error('WebGL no está disponible en este navegador.', error);
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8d9998);
@@ -268,6 +274,10 @@ function startRound() {
   sound(110,.18,'triangle',.08);
 }
 function beginGame() {
+  if (!renderer) {
+    showPanel('graphics');
+    return;
+  }
   resetGame();
   gameState='playing';
   $('main-menu').classList.add('hidden');$('subpanel').classList.add('hidden');$('pause-screen').classList.add('hidden');$('gameover-screen').classList.add('hidden');
@@ -453,7 +463,7 @@ function render() {
   const dt=Math.min(clock.getDelta(),.05),time=clock.elapsedTime;
   update(dt,time);
   if(gameState!=='playing'&&gameState!=='paused'&&gameState!=='gameover')camera.lookAt(0,1.7,-3);
-  renderer.render(scene,camera);
+  if(renderer)renderer.render(scene,camera);
 }
 
 function startAudio() {
@@ -485,7 +495,12 @@ function showPanel(type,fromPause=false) {
   }else if(type==='controls'){
     title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC</kbd> disparar</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
   }else{
-    title.textContent='CRÉDITOS';content.innerHTML='<div class="panel-copy"><p>ÚLTIMA GUARDIA: TERMINAL CERO</p><p>Prototipo original de supervivencia FPS.<br>Desarrollado para juego local y sin conexión.</p><p>Motor 3D: Three.js 0.180.0<br>Audio: síntesis generativa Web Audio</p><p>Arte geométrico provisional creado por código.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER</strong><b>→</b></button>';
+    if(type==='graphics'){
+      title.textContent='WEBGL NO DISPONIBLE';
+      content.innerHTML='<div class="panel-copy"><p>El navegador no pudo iniciar el motor gráfico 3D.</p><p>En Brave o Chrome abre la configuración del sistema y activa “Usar aceleración por hardware cuando esté disponible”; después reinicia el navegador.</p><p>El menú seguirá disponible, pero se necesita WebGL para iniciar una partida.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER AL MENÚ</strong><b>→</b></button>';
+    }else{
+      title.textContent='CRÉDITOS';content.innerHTML='<div class="panel-copy"><p>ÚLTIMA GUARDIA: TERMINAL CERO</p><p>Prototipo original de supervivencia FPS.<br>Desarrollado para juego local y sin conexión.</p><p>Motor 3D: Three.js 0.180.0<br>Audio: síntesis generativa Web Audio</p><p>Arte geométrico provisional creado por código.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER</strong><b>→</b></button>';
+    }
   }
   panel.dataset.fromPause=String(fromPause);panel.classList.remove('hidden');
 }
@@ -541,7 +556,7 @@ document.addEventListener('pointerlockchange',()=>{
   }
 });
 window.addEventListener('blur',()=>{keys.clear();firing=false;if(gameState==='playing'){gameState='paused';$('pause-screen').classList.remove('hidden');document.exitPointerLock?.();}});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(renderer){renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));}});
 if(!settings.fog)scene.fog=null;
 camera.position.set(5,3.2,14);
 render();
