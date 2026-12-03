@@ -69,7 +69,9 @@ while ($true) {
       continue
     }
 
-    $urlPath = ($parts[1] -split '\?')[0]
+    $urlPath = $parts[1]
+    $queryIndex = $urlPath.IndexOf('?')
+    if ($queryIndex -ge 0) { $urlPath = $urlPath.Substring(0, $queryIndex) }
     if ($urlPath -eq '/') { $urlPath = '/index.html' }
     $relative = [System.Uri]::UnescapeDataString($urlPath.TrimStart('/')).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
     $file = [System.IO.Path]::GetFullPath((Join-Path $root $relative))
