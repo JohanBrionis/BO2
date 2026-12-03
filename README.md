@@ -10,6 +10,8 @@ Requiere Node.js 18 o posterior. No hace falta ejecutar npm install para arranca
 
 Abre http://localhost:3000. Si el puerto está ocupado, usa PORT=3001 npm start.
 
+En Windows, ejecuta Iniciar_Ultima_Guardia.bat para iniciar el servidor y abrir el juego automáticamente. La ventana minimizada del servidor se puede cerrar para detenerlo.
+
 Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mientras tengas internet y ejecuta npm run build:vendor. Esto no es necesario para jugar.
 
 ## Controles
