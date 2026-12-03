@@ -28,18 +28,19 @@ Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mi
 
 ## Estado actual
 
-Primera entrega jugable con escena 3D geométrica original, menú principal, paneles de opciones y controles, niebla, ambiente sonoro sintetizado, movimiento FPS, disparo, enemigo básico, rondas, puntos, puertas, dos compras de armas, caja aleatoria y estación de mejora.
+Prototipo 0.2: arena compacta alrededor de la terminal, el andén y el autobús; circuito central más despejado; colisión del autobús corregida; enemigos que buscan la ruta libre con un campo de navegación; movimiento FPS, sprint, apuntado con clic derecho, recarga y cambio de arma con 1–4. Incluye rondas, puntos, salud, compras, caja aleatoria y mejora.
 
-El arte usa geometría temporal. La versión actual no incluye modelos GLTF, animaciones de arte final, mapa de navegación, barricadas reparables, enemigos especiales ni el catálogo completo de 38 armas. Esos elementos quedan para las siguientes fases.
+La imagen del menú, las texturas de asfalto, concreto, metal y autobús, la señal de la terminal y los sprites de bruma, polvo e impactos se sirven desde `assets/`. No se cargan recursos de Internet. Los modelos de zombis y parte de la escenografía siguen siendo geometría de prototipo; animación de arte final, barricadas, enemigos especiales y el arsenal completo se trabajarán por fases. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Estructura
 
 - src/main.js: escena, lógica de partida e interfaces.
 - src/style.css: interfaz, menús y HUD.
+- assets/images, assets/textures y assets/sprites: arte local original para menú y escena.
 - vendor/three.module.js.gz: copia comprimida local del motor 3D.
 - tools/server.mjs: servidor local sin dependencias.
 
 ## Licencias
 
 - Three.js 0.180.0: licencia MIT. Ver THREE-LICENSE.txt.
-- Los demás elementos visuales y sonoros del prototipo se generan por código para este proyecto.
+- Los demás elementos visuales y sonoros del prototipo son originales para este proyecto.
