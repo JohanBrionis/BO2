@@ -4,13 +4,13 @@ Prototipo original de supervivencia FPS en una estación de autobuses abandonada
 
 ## Iniciar
 
-Requiere Node.js 18 o posterior. No hace falta ejecutar npm install para arrancar el prototipo ya que el servidor usa solo módulos incorporados de Node.
+En Windows no hace falta instalar Node.js ni ejecutar npm install. Windows PowerShell, incluido con Windows, sirve el juego en localhost; no requiere permisos de administrador.
 
-    npm start
+    Iniciar_Ultima_Guardia.bat
 
-Abre http://localhost:3000. Si el puerto está ocupado, usa PORT=3001 npm start.
+El iniciador abre http://127.0.0.1:3000 en tu navegador. Cierra la ventana minimizada del servidor para detenerlo.
 
-En Windows, ejecuta Iniciar_Ultima_Guardia.bat para iniciar el servidor y abrir el juego automáticamente. La ventana minimizada del servidor se puede cerrar para detenerlo.
+Para desarrollo con Node.js, también se puede ejecutar npm start.
 
 Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mientras tengas internet y ejecuta npm run build:vendor. Esto no es necesario para jugar.
 
