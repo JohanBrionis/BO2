@@ -10,6 +10,8 @@ En Windows no hace falta instalar Node.js ni ejecutar npm install. Windows Power
 
 El iniciador abre http://127.0.0.1:3000 en tu navegador. Cierra la ventana minimizada del servidor para detenerlo.
 
+El navegador debe tener WebGL y aceleración por hardware habilitados para jugar en 3D. Si aparece el aviso de WebGL, activa “Usar aceleración por hardware cuando esté disponible” en Configuración > Sistema de Brave o Chrome y reinicia el navegador. Esto no requiere permisos de administrador.
+
 Para desarrollo con Node.js, también se puede ejecutar npm start.
 
 Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mientras tengas internet y ejecuta npm run build:vendor. Esto no es necesario para jugar.
