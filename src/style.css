@@ -94,3 +94,7 @@ body{overscroll-behavior:none;touch-action:none}
   .mobile-actions{--touch-bottom:max(52px,calc(env(safe-area-inset-bottom) + 42px))}
   .touch-sprint{bottom:max(16px,env(safe-area-inset-bottom))}
 }
+
+.fps-counter{position:absolute;z-index:6;top:max(52px,calc(env(safe-area-inset-top) + 48px));right:max(12px,env(safe-area-inset-right));padding:6px 9px;border:1px solid #ffffff30;background:#080a0cc9;color:#e6e1d4;font:700 10px/1 Arial,Helvetica,sans-serif;letter-spacing:.1em;pointer-events:none;text-shadow:0 1px 5px #000}
+.fps-counter span{color:#a9a9a0}.fps-counter b{color:#dfc17f;min-width:18px;display:inline-block;text-align:right}.fps-counter.fps-low b{color:#e38162}
+.low-end-device .grain{display:none}
