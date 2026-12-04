@@ -60,4 +60,37 @@ button{-webkit-tap-highlight-color:transparent}
 body{overscroll-behavior:none;touch-action:none}
 .mobile-controls,.mobile-controls *{touch-action:none}
 @media(max-width:420px) and (orientation:landscape){.touch-interact,.touch-swap{display:none}.touch-aim{right:calc(max(6vw,env(safe-area-inset-right)) + clamp(64px,12vw,94px) + 4px)}.touch-fire{right:max(4vw,env(safe-area-inset-right))}}
-@media(max-width:900px) and (orientation:landscape){.hud-top{top:7px;left:64px;right:12px}.hud-bottom{top:43px;bottom:auto;left:12px;right:12px}.survival-readout{align-items:flex-start}.round-readout strong{font-size:38px}.health-readout{margin-top:3px}.round-banner{top:29%}}
+@media(max-width:1100px) and (orientation:landscape){.hud-top{top:7px;left:64px;right:12px}.hud-bottom{top:43px;bottom:auto;left:12px;right:12px}.survival-readout{align-items:flex-start}.round-readout strong{font-size:38px}.health-readout{margin-top:3px}.round-banner{top:29%}}
+/* Keep every touch target in its own cell on short landscape screens. */
+@media(max-width:1100px) and (orientation:landscape){
+  .mobile-actions{--touch-edge:max(10px,env(safe-area-inset-right));--touch-bottom:max(52px,calc(env(safe-area-inset-bottom) + 42px));--touch-size:48px;--touch-fire-size:58px;--touch-gap:8px;--touch-left:calc(var(--touch-edge) + var(--touch-fire-size) + var(--touch-gap));}
+  .touch-button{width:var(--touch-size);height:var(--touch-size);font-size:9px;}
+  .touch-fire{width:var(--touch-fire-size);height:var(--touch-fire-size);right:var(--touch-edge);bottom:calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap));}
+  .touch-aim{right:var(--touch-left);bottom:calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap));}
+  .touch-crouch{right:var(--touch-left);bottom:var(--touch-bottom);font-size:18px;}
+  .touch-reload{right:var(--touch-edge);bottom:var(--touch-bottom);}
+  .touch-swap{right:var(--touch-left);bottom:calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap) + var(--touch-fire-size) + var(--touch-gap));}
+  .touch-interact{right:var(--touch-edge);bottom:calc(var(--touch-bottom) + var(--touch-size) + var(--touch-gap) + var(--touch-fire-size) + var(--touch-gap));}
+  .touch-jump{right:var(--touch-edge);bottom:calc(var(--touch-bottom) + 2 * var(--touch-size) + var(--touch-fire-size) + 3 * var(--touch-gap));font-size:19px;}
+  .touch-sprint{left:calc(max(12px,env(safe-area-inset-left)) + clamp(104px,25vh,132px) + 8px);bottom:max(16px,env(safe-area-inset-bottom));width:48px;height:48px;}
+}
+@media(max-width:420px) and (orientation:landscape){.touch-interact,.touch-swap{display:grid}.mobile-actions{--touch-edge:max(8px,env(safe-area-inset-right));--touch-size:44px;--touch-fire-size:54px;--touch-gap:6px}.touch-button{font-size:8px}.touch-fire{font-size:8px}}
+.vignette{background:radial-gradient(ellipse at 51% 42%,rgba(255,133,39,.12) 0%,transparent 55%),radial-gradient(ellipse at 48% 45%,transparent 30%,rgba(0,0,0,.46) 100%)}
+.grain{opacity:.12}
+.weapon-readout .points-block{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-end;gap:0;margin-bottom:2px}
+.weapon-readout .points-block small{font-size:9px;letter-spacing:.2em;color:#f0eee6}
+.weapon-readout .points-block strong{font-family:Impact,'Arial Narrow',sans-serif;font-size:27px;line-height:.92;font-weight:500;color:#f5f2e9;text-shadow:0 2px 10px #000}
+#hud.under-lava .damage-flash{background:radial-gradient(ellipse,transparent 22%,rgba(255,90,10,.52) 100%);mix-blend-mode:screen}
+@media(max-width:1100px) and (orientation:landscape){
+  .hud-bottom{display:contents}
+  .survival-readout{position:absolute;left:12px;bottom:max(184px,calc(env(safe-area-inset-bottom) + 176px));gap:12px}
+  .round-readout strong{font-size:44px}
+  .health-readout{margin:4px 0 0;gap:6px}
+  .health-readout>div:nth-child(2){width:62px}
+  .health-readout>strong{font-size:12px}
+  .weapon-readout{position:absolute;right:clamp(120px,14vw,150px);bottom:10px;width:160px;min-width:0;row-gap:2px}
+  .weapon-readout .points-block strong{font-size:24px}
+  .weapon-readout .ammo-row{font-size:29px}
+  .mobile-actions{--touch-bottom:max(52px,calc(env(safe-area-inset-bottom) + 42px))}
+  .touch-sprint{bottom:max(16px,env(safe-area-inset-bottom))}
+}

@@ -1,6 +1,6 @@
 # Última Guardia: Terminal Cero
 
-Prototipo original de supervivencia FPS en una estación de autobuses abandonada. Está hecho con HTML, CSS, JavaScript y Three.js 0.180.0. La librería de gráficos autocontenida está comprimida en vendor/three.module.js.gz y se descomprime localmente en memoria; el juego no carga nada desde internet.
+Prototipo original de supervivencia FPS en el patio de una terminal de Green Run, con una grieta de lava atravesando el acceso. Está hecho con HTML, CSS, JavaScript y Three.js 0.180.0. La librería de gráficos autocontenida está comprimida en vendor/three.module.js.gz y se descomprime en memoria; el juego no descarga dependencias en ejecución.
 
 ## Iniciar
 
@@ -28,9 +28,9 @@ Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mi
 
 ### Móvil
 
-Abre la página en el teléfono y gíralo a horizontal. El joystick de la izquierda mueve al jugador; arrastrar la zona derecha gira la cámara. Los botones en pantalla disparan, apuntan, saltan, se agachan, recargan, interactúan, corren y cambian de arma. En Safari o Chrome usa **Añadir a pantalla de inicio** para instalar el acceso directo.
+Abre la página HTTPS en el teléfono y gíralo a horizontal. El joystick de la izquierda mueve al jugador; arrastrar la zona derecha gira la cámara. Los botones en pantalla disparan, apuntan, saltan, se agachan, recargan, interactúan, corren y cambian de arma. El menú incluye **Instalar en este dispositivo**: Chrome ofrece la instalación directa y Safari muestra los pasos para añadir el acceso a la pantalla de inicio. La app sigue cargándose desde el navegador.
 
-En una conexión HTTPS, el juego guarda la página, el motor y todas las imágenes en caché tras la primera carga. Luego puede abrirse sin internet. Para refrescar una versión publicada, vuelve a cargar con conexión.
+El alojamiento HTTPS permite instalar el juego web como PWA. La primera carga requiere internet; después el service worker conserva el juego, el motor y el arte para que también pueda abrirse sin conexión. Para obtener cambios de una versión publicada, vuelve a cargar con internet.
 
 ## Publicar una versión estática
 
@@ -38,7 +38,7 @@ El proyecto no necesita un proceso de compilación: en Netlify selecciona el rep
 
 ## Estado actual
 
-Prototipo 0.3: arena compacta alrededor de la terminal, el andén y el autobús; circuito central más despejado; colisión del autobús corregida; enemigos que buscan la ruta libre con un campo de navegación; movimiento FPS, sprint, apuntado con clic derecho, recarga y cambio de arma con 1–4. La M1911 inicial muestra 8/24; el modelo de primera persona, la animación de recarga/retroceso y los efectos de puntos, daño y ronda están construidos localmente. Incluye rondas, puntos, salud, compras, caja aleatoria y mejora.
+Prototipo 0.4: patio y sala de espera de la estación, sin bus, con un corte hundido de lava y daño de exposición que escala si el jugador permanece dentro. Los zombis que pisan lava se encienden y estallan al morir, con daño de proximidad. El FOV base se ajustó a 65° y la imagen usa niebla naranja, iluminación cálida y HUD de ronda a la izquierda y puntos/munición a la derecha. En móvil, los objetivos táctiles se distribuyen en una cuadrícula sin solaparse; el menú incluye instrucciones para instalar la PWA.
 
 La imagen del menú, las texturas de asfalto, concreto, metal y autobús, la señal de la terminal y los sprites de bruma, polvo e impactos se sirven desde `assets/`. No se cargan recursos de Internet. El zombi usa un rig jerárquico de huesos con marcha y embestida; su malla aún es de baja poligonización. La M1911 y la HUD son diseños originales inspirados por la disposición de las referencias, no archivos extraídos de BO2. Barricadas, enemigos especiales y arsenal completo se trabajarán por fases. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ultima-guardia-static-v2';
+const CACHE_NAME = 'ultima-guardia-static-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const APP_SHELL = [
   './vendor/three.module.js.gz',
   './assets/images/terminal-nocturna.webp',
   './assets/images/app-icon.svg',
+  './assets/images/app-icon-192.png',
+  './assets/images/app-icon-512.png',
   './assets/textures/asphalt.svg',
   './assets/textures/concrete.svg',
   './assets/textures/oxidized-metal.svg',

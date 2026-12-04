@@ -18,22 +18,22 @@ try {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.15;
 } catch (error) {
   console.error('WebGL no está disponible en este navegador.', error);
 }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8d9998);
-scene.fog = new THREE.FogExp2(0x7a8581, 0.022);
-const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 90);
+scene.background = new THREE.Color(0x673b24);
+scene.fog = new THREE.FogExp2(0x9a5522, 0.027);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.08, 90);
 const movementForward = new THREE.Vector3();
 const clock = new THREE.Clock();
 const world = new THREE.Group();
 scene.add(world);
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0x9caaa9, 0x161715, 1.25));
-const moon = new THREE.DirectionalLight(0x8da1a0, 1.35);
+scene.add(new THREE.HemisphereLight(0xe4a15c, 0x17100c, 1.2));
+const moon = new THREE.DirectionalLight(0xffa347, 1.45);
 moon.position.set(-7, 15, 8);
 moon.castShadow = true;
 moon.shadow.mapSize.set(1024, 1024);
@@ -48,8 +48,8 @@ const mats = {
   metal: new THREE.MeshStandardMaterial({ color: 0x444a47, metalness: 0.55, roughness: 0.62 }),
   rust: new THREE.MeshStandardMaterial({ color: 0x704a35, metalness: 0.35, roughness: 0.84 }),
   amber: new THREE.MeshStandardMaterial({ color: 0xc28442, emissive: 0x6c310c, emissiveIntensity: 0.85 }),
+  neon: new THREE.MeshStandardMaterial({color:0x50d9e7,emissive:0x11bbd1,emissiveIntensity:1.65,metalness:.18,roughness:.32}),
   glass: new THREE.MeshStandardMaterial({ color: 0x364441, roughness: 0.25, metalness: 0.35, transparent: true, opacity: 0.68 }),
-  bus: new THREE.MeshStandardMaterial({ color: 0x62684f, roughness: 0.73 }),
   tarp: new THREE.MeshStandardMaterial({ color: 0x403f38, roughness: 1 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xb3aa91, roughness: 0.95 }),
   enemy: new THREE.MeshStandardMaterial({ color: 0x54574a, roughness: 0.94 }),
@@ -79,13 +79,12 @@ applyLocalTexture(mats.asphalt, '../assets/textures/asphalt.svg', 12, 10, 0xffff
 applyLocalTexture(mats.concrete, '../assets/textures/concrete.svg', 5, 4, 0xffffff);
 applyLocalTexture(mats.wall, '../assets/textures/concrete.svg', 2.5, 1.5, 0xd5d4c8);
 applyLocalTexture(mats.rust, '../assets/textures/oxidized-metal.svg', 1.4, 1.5, 0xc3a28a);
-applyLocalTexture(mats.bus, '../assets/textures/bus-paint.svg', 2.2, 1.4, 0xe7e5cf);
 
 const viewGunMaterials={
- slide:new THREE.MeshStandardMaterial({color:0x242827,metalness:.82,roughness:.34}),
- edge:new THREE.MeshStandardMaterial({color:0x555a54,metalness:.76,roughness:.3}),
- frame:new THREE.MeshStandardMaterial({color:0x353a38,metalness:.65,roughness:.42}),
- grip:new THREE.MeshStandardMaterial({color:0x46352d,roughness:.9}),
+ slide:new THREE.MeshStandardMaterial({color:0x3a3d38,metalness:.76,roughness:.38}),
+ edge:new THREE.MeshStandardMaterial({color:0x77736a,metalness:.7,roughness:.32}),
+ frame:new THREE.MeshStandardMaterial({color:0x4a4a42,metalness:.6,roughness:.46}),
+ grip:new THREE.MeshStandardMaterial({color:0x594437,roughness:.86}),
  gripMark:new THREE.MeshStandardMaterial({color:0x201c1a,roughness:.92}),
  glove:new THREE.MeshStandardMaterial({color:0x252a27,roughness:.94}),
  sleeve:new THREE.MeshStandardMaterial({color:0x41473f,roughness:.95})
@@ -94,7 +93,8 @@ function viewBox(parent,size,position,material,rotation=[0,0,0]){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(...size),material);
  mesh.position.set(...position);mesh.rotation.set(...rotation);mesh.castShadow=false;mesh.receiveShadow=false;parent.add(mesh);return mesh;
 }
-const viewModel=new THREE.Group();camera.add(viewModel);
+const viewModel=new THREE.Group();viewModel.scale.setScalar(1.35);camera.add(viewModel);
+const weaponLight=new THREE.PointLight(0xffc27a,.8,2.6);weaponLight.position.set(.32,-.28,-.48);camera.add(weaponLight);
 const pistol=new THREE.Group();viewModel.add(pistol);
 // Original low-poly M1911-inspired first-person prop, made without extracted game assets.
 viewBox(pistol,[.16,.12,.4],[0,.02,-.19],viewGunMaterials.slide);
@@ -127,9 +127,13 @@ const zombies = [];
 const particles = [];
 const ambientSprites = [];
 const ambientSparks = [];
+const lavaPools = [];
+const lavaLights = [];
+const lavaHazard = { x: 0, z: 4.8, radiusX: 2.3, radiusZ: 1.55 };
 const keys = new Set();
 const settings = loadSettings();
 let gameState = 'menu';
+let installPromptEvent = null;
 let yaw = 0, pitch = -0.04;
 let firing = false, aiming = false, fireTimer = 0, reloadTimer = 0, damageTimer = 0, roundBannerTimer = 0;
 let weaponKick=0,muzzleTimer=0,hitConfirmTimer=0,viewBob=0,jumpVelocity=0,crouching=false;const reloadDuration=1.16;
@@ -138,11 +142,13 @@ let spawnTimer = 0, round = 0, pendingSpawns = 0, kills = 0, points = 500;
 let health = 100, lastHit = 0, activeInteractable = null;
 let audioContext = null, ambientGain = null, ambienceNodes = [];
 let interactionNotice = '', noticeTimer = 0;
+let lavaExposure = 0, lavaDamageTimer = 0, lavaWarningTimer = 0;
 let navRefresh = 0;
 
 const weaponCatalog = {
   sidearm: { name: 'M1911', category: 'PISTOLA INICIAL', damage: 32, rate: 0.34, magSize: 8, mag: 8, reserve: 24, spread: 0.012, price: 0 },
-  scattergun: { name: 'MARTILLO-12', category: 'ESCOPETA TÁCTICA', damage: 18, pellets: 7, rate: 0.78, magSize: 6, mag: 6, reserve: 36, spread: 0.045, price: 350 },
+  olympia: { name: 'OLYMPIA', category: 'ESCOPETA DE DOS CAÑONES', damage: 18, pellets: 7, rate: 0.62, magSize: 2, mag: 2, reserve: 38, spread: 0.045, price: 500 },
+  m14: { name: 'M14', category: 'FUSIL SEMIAUTOMÁTICO', damage: 56, rate: 0.34, magSize: 8, mag: 8, reserve: 120, spread: 0.009, price: 500 },
   smg: { name: 'FARO-45', category: 'SUBFUSIL', damage: 25, rate: 0.105, magSize: 30, mag: 30, reserve: 150, spread: 0.014, price: 500 },
   rifle: { name: 'LÍNEA-6', category: 'FUSIL DE SERVICIO', damage: 58, rate: 0.5, magSize: 20, mag: 20, reserve: 120, spread: 0.008, price: 950 }
 };
@@ -193,18 +199,23 @@ function animateViewModel(dt,time) {
   const reloadProgress=reloadingWeapon?Math.min(1,Math.max(0,1-reloadTimer/reloadDuration)):1;
   const reloadDip=reloadingWeapon?Math.sin(reloadProgress*Math.PI):0;
   const walk=Math.sin(time*(sprinting?12:8))*viewBob;
-  const baseX=.28*(1-aimBlend)+.025*aimBlend,baseY=-.24-.18*reloadDip,baseZ=-.61+.09*aimBlend+.13*weaponKick;
+  const baseX=.48*(1-aimBlend)+.025*aimBlend,baseY=-.24-.18*reloadDip,baseZ=-.61+.09*aimBlend+.13*weaponKick;
   viewModel.position.set(baseX+walk*.012,-.02+baseY+walk*.009,-.02+baseZ);
   viewModel.rotation.set(.025+weaponKick*.12+reloadDip*.34+walk*.018,-.035+walk*.014,.015+reloadDip*.62+walk*.024);
   supportHand.rotation.x=reloadingWeapon?-.45*reloadDip:0;
   muzzleFlash.material.opacity=muzzleTimer>0?Math.min(1,muzzleTimer/.075):0;
 }
 function buildStation() {
-  box(world, 0, -0.32, 0, 34, 0.6, 32, mats.asphalt, { shadow: false });
+  // Split the depot apron around a real recessed lava trench.
+  for (const [x,z,w,d] of [[-9.9,0,14.2,32],[9.9,0,14.2,32],[0,-6.95,5.6,18.1],[0,11.55,5.6,8.9]]) {
+    box(world,x,-.32,z,w,.6,d,mats.asphalt,{shadow:false});
+  }
   const floor = box(world, 0, -0.01, -5.5, 20, 0.16, 11, mats.concrete, { shadow: false });
   floor.receiveShadow = true;
   // Station shell and its open, readable entrance.
   box(world, 0, 3.25, -11, 20, 6.4, 0.55, mats.wall, { block: true });
+  box(world,-5.4,5.94, -10.67, 8.8,.045,.08,mats.neon,{shadow:false});
+  box(world,5.6,5.94, -10.67, 8.8,.045,.08,mats.neon,{shadow:false});
   box(world, -10, 3.1, -6.4, 0.55, 6.2, 9.2, mats.wall, { block: true });
   box(world, 10, 3.1, -6.4, 0.55, 6.2, 9.2, mats.wall, { block: true });
   box(world, -5.55, 1.65, -2.0, 8.9, 3.3, 0.34, mats.darkWall, { block: true });
@@ -236,22 +247,30 @@ function buildStation() {
   box(world, 3.15, 0.32, -8.45, 0.6, 0.6, 0.62, mats.darkWall, { block: true });
   // Roadside canopy and broken stop sign.
   box(world, 0, 4.5, 3.8, 22, 0.26, 5.2, mats.metal);
+  box(world,0,4.36,1.18,21.8,.045,.055,mats.neon,{shadow:false});
   for (const x of [-10.4, -5.2, 5.2, 10.4]) {
     cylinder(world, x, 2.25, 3.8, 0.13, 4.5, mats.rust, 8);
   }
-  // Abandoned bus: readable silhouette, original blockout.
-  const bus = new THREE.Group(); world.add(bus); bus.position.set(7.2, 0, 7.4); bus.rotation.y = -0.07;
-  box(bus, 0, 1.65, 0, 3.5, 3.25, 8.2, mats.bus);
-  // Explicit world-space collider (the bus is a nested, rotated group).
-  blockers.push({x:7.2,z:7.4,hx:2.05,hz:4.35,mesh:bus});
-  box(bus, 0, 3.02, -0.4, 3.24, 0.18, 6.7, mats.rust);
-  for (const z of [-3.15, -1.3, 0.7, 2.7]) {
-    box(bus, 1.765, 2.12, z, 0.07, 0.85, 1.45, mats.glass);
-    box(bus, -1.765, 2.12, z, 0.07, 0.85, 1.45, mats.glass);
+  // Jagged open lava trench in the road, with a dark cut, glowing surface and hot seams.
+  const craterRimMat=new THREE.MeshStandardMaterial({color:0x30231c,roughness:.98});
+  const lavaBedMat=new THREE.MeshStandardMaterial({color:0x321309,roughness:.42,metalness:.12});
+  const lavaMat=new THREE.MeshStandardMaterial({color:0xd8490a,emissive:0xf43100,emissiveIntensity:1.05,roughness:.42,metalness:.05});
+  const lavaVeinMat=new THREE.MeshBasicMaterial({color:0xffbc4c});
+  const rim=new THREE.Mesh(new THREE.RingGeometry(2.05,2.72,56),craterRimMat);rim.rotation.x=-Math.PI/2;rim.scale.y=.9;rim.position.set(0,-.016,lavaHazard.z);world.add(rim);
+  const bed=new THREE.Mesh(new THREE.CircleGeometry(1,56),lavaBedMat);bed.rotation.x=-Math.PI/2;bed.scale.set(2.62,2.42,1);bed.position.set(0,-.19,lavaHazard.z);world.add(bed);
+  const lava=new THREE.Mesh(new THREE.CircleGeometry(1,56),lavaMat);lava.rotation.x=-Math.PI/2;lava.scale.set(2.28,2.05,1);lava.position.set(0,-.105,lavaHazard.z);world.add(lava);lavaPools.push(lava);
+  for(const points of [
+    [[-1.9,-.083,4.45],[-1.1,-.08,4.7],[-.75,-.079,5.18],[.1,-.078,5.35],[.65,-.078,5.72]],
+    [[-.3,-.08,3.65],[.42,-.079,4.05],[.35,-.078,4.52],[1.3,-.078,4.8],[2,-.08,5.13]],
+    [[-2,-.082,5.25],[-1.2,-.079,5.45],[-.95,-.078,5.85],[-.2,-.079,6.0]]
+  ]){const curve=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new THREE.Vector3(x,y,z)));const seam=new THREE.Mesh(new THREE.TubeGeometry(curve,28,.022,5,false),lavaVeinMat);world.add(seam);}
+  for(const [x,z,w,d,rot] of [[-2.68,4.8,.55,4.1,-.035],[2.68,4.8,.55,4.1,.045],[-.55,3.02,1.25,.36,-.05],[.85,6.58,1.7,.42,.07]])box(world,x,.04,z,w,.15,d,mats.rust,{rotation:[0,rot,0]});
+  for(let i=0;i<12;i++){
+    const a=Math.random()*Math.PI*2,r=.65+Math.random()*1.25;
+    const ember=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTextures.ember,color:0xffa237,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));
+    ember.position.set(Math.cos(a)*r,-.02+Math.random()*.65,lavaHazard.z+Math.sin(a)*r*.62);ember.scale.set(.12+Math.random()*.12,.22+Math.random()*.25,1);scene.add(ember);ambientSparks.push({sprite:ember,x:ember.position.x,y:ember.position.y,z:ember.position.z,phase:Math.random()*2.1});
   }
-  for (const x of [-1.35, 1.35]) for (const z of [-2.6, 2.6]) {
-    const wheel = cylinder(bus, x, 0.58, z, 0.62, 0.34, mats.darkWall, 12); wheel.rotation.z = Math.PI / 2;
-  }
+  lavaLights.push(makeLight(0,.22,lavaHazard.z,0xff5a14,9,13));
   // Rubble, concrete dividers, perimeter and visual navigation markers.
   for (const item of [
     [-8.5, .5, 6.5, 2.2, 1, 1.3], [-5.9, .34, 10.1, 1.2, .68, .8],
@@ -261,15 +280,14 @@ function buildStation() {
   box(world, 0, 0.55, 15.7, 32, 1.1, .5, mats.darkWall, { block: true });
   box(world, -16.2, 1.7, 0, .5, 3.4, 32, mats.darkWall, { block: true });
   box(world, 16.2, 1.7, 0, .5, 3.4, 32, mats.darkWall, { block: true });
-  // Road paint and puddles.
-  for (const z of [5.2, 6.0]) box(world, -1.0, 0.012, z, 4.5, .018, .08, mats.bone, { shadow: false });
+  // Burnt shoulders frame the exposed crack without blocking the lane.
   const puddleMat = new THREE.MeshStandardMaterial({ color: 0x343f3d, roughness: .17, metalness: .35, transparent: true, opacity: .65 });
   for (const [x,z,sx,sz] of [[-7,4,2.3,1.2],[0,10,3.8,1.5],[5,-1,2.6,.8],[-2,-8,2.4,.7]]) {
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 24), puddleMat); puddle.rotation.x=-Math.PI/2; puddle.scale.set(sx,sz,1); puddle.position.set(x,.012,z); world.add(puddle);
   }
   lamps.push(makeLight(-7.5, 3.6, -2.6, 0xffbd73, 8, 11));
   lamps.push(makeLight(6.8, 3.7, -2.6, 0xf0a553, 5, 9));
-  lamps.push(makeLight(0, 4.1, 3.9, 0xb1c9bb, 7, 15));
+  lamps.push(makeLight(0, 4.1, 3.9, 0x55cfdd, 5, 15));
   lamps.push(makeLight(8.3, 2.9, 7.5, 0xd98c4f, 5, 8));
   const haze=localTextureLoader.load(new URL('../assets/sprites/fog-wisp.svg',import.meta.url).href);
   for(const [x,y,z,s] of [[-7,.48,1.8,5.4],[2,.36,5.5,6.4],[10,.42,1.2,5.8],[-1,.3,-1.3,4.6]]){
@@ -282,8 +300,8 @@ function buildStation() {
     const phase=Math.random()*4;sprite.position.set(x+(Math.random()-.5)*.8,y+phase*.48,z+(Math.random()-.5)*.55);sprite.scale.set(.12,.12,1);scene.add(sprite);ambientSparks.push({sprite,x,y,z,phase});
   }
   // Purchases sit beside the main loop, never across the center route.
-  addBuy('MARTILLO-12', -8.1, -3.4, weaponCatalog.scattergun.price, weaponCatalog.scattergun);
-  addBuy('FARO-45', -8.1, 6.4, weaponCatalog.smg.price, weaponCatalog.smg);
+  addBuy('OLYMPIA', -8.1, -3.4, weaponCatalog.olympia.price, weaponCatalog.olympia);
+  addBuy('M14', -8.1, 6.4, weaponCatalog.m14.price, weaponCatalog.m14);
   addBoxMachine(8.2, -7.5);
   addPackMachine(8.2, -1.0);
 }
@@ -324,7 +342,7 @@ function addPackMachine(x,z) {
 }
 buildStation();
 
-const player = new THREE.Vector3(0, 1.68, 8.7);
+const player = new THREE.Vector3(0, 1.68, 11.8);
 function syncCamera() {
   camera.position.copy(player);
   if(crouching)camera.position.y-=.42;
@@ -343,6 +361,10 @@ function moveWithCollision(pos,dx,dz,r=.38) {
   const nx=pos.x+dx,nz=pos.z+dz;
   if(!collisionAt(nx,pos.z,r)) pos.x=nx;
   if(!collisionAt(pos.x,nz,r)) pos.z=nz;
+}
+function isLavaAt(x,z){
+  const dx=(x-lavaHazard.x)/lavaHazard.radiusX,dz=(z-lavaHazard.z)/lavaHazard.radiusZ;
+  return dx*dx+dz*dz<=1;
 }
 
 const navStep=.7,navMinX=-15.05,navMinZ=-14.05,navWidth=43,navHeight=41;
@@ -415,9 +437,11 @@ function makeZombie(x,z) {
   const shinR=joint('shin.R',legR,[0,-.46,0]);segment(shinR,[.19,.44,.21],[0,-.22,0],mats.tarp);
   const footR=joint('foot.R',shinR,[0,-.42,.02]);segment(footR,[.21,.14,.33],[0,-.015,.08],mats.darkWall);
   const skeleton=new THREE.Skeleton(Object.values(bones));
+  const flameSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTextures.ember,color:0xff8b24,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  flameSprite.position.set(0,1.05,.02);flameSprite.scale.set(.72,1.15,1);flameSprite.visible=false;group.add(flameSprite);
   group.traverse(o=>{if(o.isMesh)o.userData.zombie=group;});
   const hp=70+round*12;
-  const zombie={group,x,z,hp,maxHp:hp,speed:1.18+Math.min(round*.035,.52),attack:0,phase:Math.random()*8,bones,skeleton,parts:{armL,armR,legL,legR,torso,head,hips,spine,chest,headBone},alive:true};
+  const zombie={group,x,z,hp,maxHp:hp,speed:1.18+Math.min(round*.035,.52),attack:0,phase:Math.random()*8,bones,skeleton,flameSprite,burning:false,burnTimer:0,parts:{armL,armR,legL,legR,torso,head,hips,spine,chest,headBone},alive:true};
   group.userData.zombie=zombie;group.userData.skeleton=skeleton;zombies.push(zombie);
 }
 function spawnZombie() {
@@ -456,13 +480,13 @@ function beginGame() {
 function resetGame() {
   releaseAllTouch();
   for(const z of zombies) scene.remove(z.group);
-  zombies.length=0;points=500;health=100;kills=0;round=0;pendingSpawns=0;spawnTimer=0;
-  player.set(0,1.68,8.7);yaw=0;pitch=-.04;aiming=false;crouching=false;jumpVelocity=0;camera.fov=76;camera.updateProjectionMatrix();weaponKick=0;muzzleTimer=0;hitConfirmTimer=0;damageTimer=0;viewBob=0;$('hud').classList.remove('under-fire','aiming');weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
+  zombies.length=0;points=500;health=100;kills=0;round=0;pendingSpawns=0;spawnTimer=0;lavaExposure=0;lavaDamageTimer=0;lavaWarningTimer=0;$('hud').classList.remove('under-lava');
+  player.set(0,1.68,11.8);yaw=0;pitch=-.04;aiming=false;crouching=false;jumpVelocity=0;camera.fov=65;camera.updateProjectionMatrix();weaponKick=0;muzzleTimer=0;hitConfirmTimer=0;damageTimer=0;viewBob=0;$('hud').classList.remove('under-fire','aiming');weaponInventory=[{...weaponCatalog.sidearm}];currentWeapon=weaponInventory[0];reloadTimer=0;reloadingWeapon=null;
   for(const i of interactables){if(i.kind==='door'){i.collider.open=false;i.mesh.visible=true;if(!blockers.includes(i.collider))blockers.push(i.collider);}i.available=true;}
   syncHud();
 }
 function endGame() {
-  gameState='gameover';firing=false;aiming=false;$('mobile-controls').classList.remove('active');camera.fov=76;camera.updateProjectionMatrix();
+  gameState='gameover';firing=false;aiming=false;$('mobile-controls').classList.remove('active');camera.fov=65;camera.updateProjectionMatrix();
   document.exitPointerLock?.();
   $('hud').classList.add('hidden');$('corner-note').classList.add('hidden');
   $('result-round').textContent=String(round).padStart(2,'0');$('result-kills').textContent=String(kills).padStart(2,'0');$('result-points').textContent=String(points);
@@ -508,10 +532,22 @@ function rayShoot() {
 }
 function killZombie(z) {
   if(!z.alive)return;
+  if(z.burning)burningZombieBurst(z);
   z.alive=false;kills++;points+=60;scene.remove(z.group);
   const n=zombies.indexOf(z);if(n>=0)zombies.splice(n,1);
   for(let i=0;i<3;i++)spawnDust(z.group.position);
   updateHud();
+}
+function burningZombieBurst(z){
+  const p=z.group.position.clone();
+  for(let i=0;i<9;i++){
+    const a=Math.PI*2*i/9+Math.random()*.25,s=.45+Math.random()*.9;
+    const spark=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTextures.ember,color:i%2?0xff8b24:0xffd36b,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));
+    spark.position.set(p.x,p.y+1+Math.random()*.6,p.z);spark.scale.set(.3+s*.2,.42+s*.3,1);scene.add(spark);
+    particles.push({mesh:spark,life:.48,sprite:true,drift:new THREE.Vector3(Math.cos(a)*s,.55+Math.random()*1.2,Math.sin(a)*s)});
+  }
+  const distance=Math.hypot(player.x-p.x,player.z-p.z);
+  if(distance<2.7)damagePlayer(Math.ceil(27*(1-distance/3.2)),'explosion');
 }
 function impact(p) {
   if(settings.reduced)return;
@@ -550,7 +586,7 @@ function interact() {
     sound(330,.13,'triangle',.07);
   }else if(i.kind==='box'){
     points-=i.price;
-    const pool=[weaponCatalog.smg,weaponCatalog.rifle,weaponCatalog.scattergun];
+    const pool=[weaponCatalog.olympia,weaponCatalog.m14,weaponCatalog.smg,weaponCatalog.rifle];
     const w=pool[Math.floor(Math.random()*pool.length)];
     let owned=weaponInventory.find(a=>a.name===w.name);
     if(owned){owned.mag=owned.magSize;owned.reserve+=owned.magSize*2;currentWeapon=owned;}
@@ -567,8 +603,8 @@ function notify(text) {
   $('interact-label').textContent=text;
   $('interact-prompt').classList.remove('hidden');
 }
-function damagePlayer(amount) {
-  const now=performance.now();if(now-lastHit<900)return;
+function damagePlayer(amount,source='zombie') {
+  const now=performance.now();if(now-lastHit<(source==='lava'?520:900))return;
   lastHit=now;health-=amount;damageTimer=.22;
   $('damage-flash').style.opacity='.9';canvas.classList.remove('damage-shake');void canvas.offsetWidth;canvas.classList.add('damage-shake');
   sound(75,.11,'sawtooth',.08);
@@ -576,7 +612,7 @@ function damagePlayer(amount) {
   if(health<=0){health=0;updateHud();endGame();}else updateHud();
 }
 
-function update(dt,time) {
+function update(dt,time,elapsedDt=dt) {
   if(gameState==='playing'){
     if(roundBannerTimer>0){roundBannerTimer-=dt;if(roundBannerTimer<=0)$('round-banner').classList.add('hidden');}
     if(reloadTimer>0){reloadTimer-=dt;if(reloadTimer<=0&&reloadingWeapon){const gun=reloadingWeapon;const need=gun.magSize-gun.mag;const take=Math.min(need,gun.reserve);gun.mag+=take;gun.reserve-=take;reloadingWeapon=null;updateHud();}}
@@ -601,10 +637,19 @@ function update(dt,time) {
       const dz=(movementForward.z*forward+rightZ*side)*speed*dt/len;
       moveWithCollision(player,dx,dz,.34);
     }
+    if(isLavaAt(player.x,player.z)){
+      lavaExposure+=elapsedDt;lavaDamageTimer-=elapsedDt;$('hud').classList.add('under-lava');
+      if(lavaWarningTimer<=0){$('wave-status').textContent='¡SAL DE LA LAVA!';lavaWarningTimer=1.15;}else lavaWarningTimer-=elapsedDt;
+      if(lavaDamageTimer<=0){damagePlayer(Math.round(5+lavaExposure*2.15),'lava');lavaDamageTimer=.68;}
+    }else{
+      lavaDamageTimer=0;lavaExposure=Math.max(0,lavaExposure-elapsedDt*1.5);$('hud').classList.remove('under-lava');
+      if($('wave-status').textContent==='¡SAL DE LA LAVA!')$('wave-status').textContent=pendingSpawns===0&&zombies.length===0?'ZONA EN CALMA':'OLEADA EN CURSO';
+      lavaWarningTimer=0;
+    }
     if(jumpVelocity!==0||player.y>1.68){jumpVelocity-=15*dt;player.y+=jumpVelocity*dt;if(player.y<=1.68){player.y=1.68;jumpVelocity=0;}}
     syncCamera();
     const sprinting=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&forward>0&&!aiming;
-    const targetFov=aiming?62:sprinting?81:76;
+    const targetFov=aiming?58:sprinting?72:65;
     camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-dt*10));camera.updateProjectionMatrix();
     $('hud').classList.toggle('aiming',aiming);
     $('mobile-controls').classList.toggle('active',isTouchDevice&&gameState==='playing');
@@ -623,6 +668,10 @@ function update(dt,time) {
     for(const z of [...zombies]){
       if(!z.alive)continue;
       z.attack=Math.max(0,z.attack-dt);z.phase+=dt*5;
+      if(isLavaAt(z.group.position.x,z.group.position.z))z.burnTimer=7;
+      else z.burnTimer=Math.max(0,z.burnTimer-dt);
+      z.burning=z.burnTimer>0;z.flameSprite.visible=z.burning;
+      if(z.burning){z.flameSprite.material.opacity=.42+.22*Math.sin(z.phase*2.2);z.flameSprite.position.y=1.02+.06*Math.sin(z.phase*1.4);}
       const dx=player.x-z.group.position.x,dz=player.z-z.group.position.z,d=Math.hypot(dx,dz)||.001;
       if(d>1.25){
         const desired=navigationDirection(z.group.position.x,z.group.position.z);
@@ -630,7 +679,7 @@ function update(dt,time) {
         if(vx===0&&vz===0){vx=dx/d;vz=dz/d;}
         let mx=vx*z.speed*dt,mz=vz*z.speed*dt;
         if(collisionAt(z.group.position.x+mx,z.group.position.z+mz,.31)){
-          // Tangential slide makes close corners and bus edges traversable.
+          // Tangential slide keeps zombie routes traversable around the station props.
           const a={x:-vz,z:vx},b={x:vz,z:-vx};
           const av=!collisionAt(z.group.position.x+a.x*z.speed*dt,z.group.position.z+a.z*z.speed*dt,.31);
           const bv=!collisionAt(z.group.position.x+b.x*z.speed*dt,z.group.position.z+b.z*z.speed*dt,.31);
@@ -647,6 +696,8 @@ function update(dt,time) {
     }
   }
   for(const l of lamps){l.phase+=dt;const flicker=(Math.sin(l.phase*5.5)>0.93)?0.25:1;l.light.intensity=(l.light.userData.base||l.light.intensity)*flicker;}
+  for(const l of lavaLights){l.phase+=dt;l.light.intensity=8+1.8*Math.sin(l.phase*4.8)+.8*Math.sin(l.phase*8.1);}
+  for(const lava of lavaPools)lava.material.emissiveIntensity=.9+.14*Math.sin(time*2.7)+.08*Math.sin(time*6.1);
   for(const haze of ambientSprites){haze.phase+=dt;haze.sprite.position.x=haze.baseX+Math.sin(haze.phase*.11)*.35;haze.sprite.position.y=haze.baseY+Math.sin(haze.phase*.32)*.12;haze.sprite.position.z=haze.baseZ+Math.cos(haze.phase*.09)*.22;haze.sprite.material.opacity=settings.fog?.15:0;}
   for(const spark of ambientSparks){spark.phase+=dt;spark.sprite.position.x=spark.x+Math.sin(spark.phase*1.4)*.26;spark.sprite.position.y=spark.y+.35+(spark.phase%2.1)*.48;spark.sprite.position.z=spark.z+Math.cos(spark.phase*1.1)*.18;spark.sprite.material.opacity=.12+.48*Math.max(0,Math.sin(spark.phase*3.2));if(spark.phase>2.1)spark.phase=0;}
   animateViewModel(dt,time);
@@ -656,8 +707,8 @@ function update(dt,time) {
 }
 function render() {
   requestAnimationFrame(render);
-  const dt=Math.min(clock.getDelta(),.05),time=clock.elapsedTime;
-  update(dt,time);
+  const elapsedDt=clock.getDelta(),dt=Math.min(elapsedDt,.1),time=clock.elapsedTime;
+  update(dt,time,Math.min(elapsedDt,.5));
   if(gameState!=='playing'&&gameState!=='paused'&&gameState!=='gameover')camera.lookAt(0,1.7,-3);
   if(renderer)renderer.render(scene,camera);
 }
@@ -686,10 +737,16 @@ function showPanel(type,fromPause=false) {
     content.innerHTML='<label class="setting-row"><span>VOLUMEN GENERAL</span><input id="volume-setting" type="range" min="0" max="1" step="0.05" value="'+settings.master+'"></label><label class="setting-row"><span>SENSIBILIDAD</span><input id="sensitivity-setting" type="range" min="0.0007" max="0.004" step="0.0001" value="'+settings.sensitivity+'"></label><label class="setting-row"><span>NIEBLA</span><input id="fog-setting" type="checkbox" '+(settings.fog?'checked':'')+'></label><label class="setting-row"><span>REDUCIR DESTELLOS</span><input id="reduced-setting" type="checkbox" '+(settings.reduced?'checked':'')+'></label><p class="panel-hint">Los ajustes se guardan en este dispositivo.</p><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
     content.querySelector('#volume-setting').addEventListener('input',e=>{settings.master=Number(e.target.value);if(ambientGain)ambientGain.gain.value=.018*settings.master;saveSettings();});
     content.querySelector('#sensitivity-setting').addEventListener('input',e=>{settings.sensitivity=Number(e.target.value);saveSettings();});
-    content.querySelector('#fog-setting').addEventListener('change',e=>{settings.fog=e.target.checked;scene.fog=settings.fog?new THREE.FogExp2(0x7a8581,.022):null;saveSettings();});
+    content.querySelector('#fog-setting').addEventListener('change',e=>{settings.fog=e.target.checked;scene.fog=settings.fog?new THREE.FogExp2(0x9a5522,.027):null;saveSettings();});
     content.querySelector('#reduced-setting').addEventListener('change',e=>{settings.reduced=e.target.checked;saveSettings();});
   }else if(type==='controls'){
     title.textContent='CONTROLES';content.innerHTML='<div class="panel-copy"><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover &nbsp; <kbd>SHIFT</kbd> correr</p><p><kbd>RATÓN</kbd> mirar &nbsp; <kbd>CLIC IZQ.</kbd> disparar</p><p><kbd>CLIC DER.</kbd> apuntar &nbsp; <kbd>1–4</kbd> cambiar arma</p><p><kbd>R</kbd> recargar &nbsp; <kbd>E</kbd> comprar / interactuar</p><p><kbd>ESC</kbd> pausar</p><p>En móvil: usa el joystick izquierdo para moverte, arrastra la mitad derecha para mirar y toca los botones de acción para disparar, apuntar, saltar o interactuar. Juega con el teléfono en horizontal.</p><p>Apunta a la cabeza y administra la munición. Los puntos se obtienen al impactar y eliminar enemigos.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>'+closeLabel.toUpperCase()+'</strong><b>→</b></button>';
+  }else if(type==='install'){
+    title.textContent='INSTALAR LA APP';
+    const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const android=/Android/i.test(navigator.userAgent);
+    const guide=ios?'<p>En Safari, toca <strong>Compartir</strong> y luego <strong>Añadir a pantalla de inicio</strong>. Confirma con <strong>Añadir</strong>.</p>':android?'<p>En Chrome, abre el menú <strong>⋮</strong> y elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.</p>':'<p>En un navegador compatible, usa el icono de instalación de la barra de direcciones o el menú del navegador y elige <strong>Instalar aplicación</strong>.</p>';
+    content.innerHTML='<div class="panel-copy"><p>Instala un acceso directo de pantalla completa. El juego seguirá ejecutándose dentro de tu navegador.</p>'+guide+'<p>La instalación necesita conexión segura HTTPS. Al abrirlo por primera vez, deja que cargue por completo.</p></div><button class="menu-button primary" data-action="panel-back"><span>↩</span><strong>VOLVER AL MENÚ</strong><b>×</b></button>';
   }else{
     if(type==='graphics'){
       title.textContent='WEBGL NO DISPONIBLE';
@@ -699,6 +756,16 @@ function showPanel(type,fromPause=false) {
     }
   }
   panel.dataset.fromPause=String(fromPause);panel.classList.remove('hidden');
+}
+async function installApp(){
+  if(installPromptEvent){
+    const promptEvent=installPromptEvent;installPromptEvent=null;
+    await promptEvent.prompt();
+    const result=await promptEvent.userChoice;
+    if(result?.outcome==='accepted')$('install-app-button').querySelector('strong').textContent='APLICACIÓN INSTALADA';
+    return;
+  }
+  showPanel('install');
 }
 function closePanel() {
   const fromPause=$('subpanel').dataset.fromPause==='true';
@@ -717,6 +784,7 @@ function action(name) {
     case 'options':showPanel('options');break;
     case 'controls':showPanel('controls');break;
     case 'credits':showPanel('credits');break;
+    case 'install':installApp();break;
     case 'pause-options':$('pause-screen').classList.add('hidden');gameState='paused';showPanel('options',true);break;
     case 'panel-back':closePanel();break;
     case 'resume':resumeGame();break;
@@ -726,6 +794,8 @@ function action(name) {
   }
 }
 document.addEventListener('click',e=>{const button=e.target.closest('[data-action]');if(button){action(button.dataset.action);return;}});
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPromptEvent=event;$('install-app-button').querySelector('strong').textContent='INSTALAR APLICACIÓN';});
+window.addEventListener('appinstalled',()=>{$('install-app-button').querySelector('strong').textContent='APLICACIÓN INSTALADA';installPromptEvent=null;});
 $('panel-close').addEventListener('click',closePanel);
 document.addEventListener('keydown',e=>{
   if(e.repeat)return;

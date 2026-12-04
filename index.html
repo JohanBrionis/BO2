@@ -31,17 +31,18 @@
         <button class="menu-button" data-action="options"><span>02</span><strong>OPCIONES</strong><b>+</b></button>
         <button class="menu-button" data-action="controls"><span>03</span><strong>CONTROLES</strong><b>+</b></button>
         <button class="menu-button" data-action="credits"><span>04</span><strong>CRÉDITOS</strong><b>+</b></button>
+        <button id="install-app-button" class="menu-button install-action" data-action="install"><span>05</span><strong>INSTALAR EN ESTE DISPOSITIVO</strong><b>↓</b></button>
       </nav>
       <div class="menu-footer"><span>UNA EXPERIENCIA DE SUPERVIVENCIA</span><span>UN JUGADOR · JUEGO SIN CONEXIÓN</span></div>
       <aside class="menu-intel"><div class="intel-mark">!</div><div><b>SEÑAL INTERMITENTE</b><p>Movimiento detectado entre la niebla.<br>Las barreras no aguantarán mucho.</p></div></aside>
     </section>
     <section id="subpanel" class="screen subpanel hidden" aria-live="polite"><div class="panel-card"><button id="panel-close" class="close-button" aria-label="Cerrar">×</button><p class="eyebrow amber" id="panel-kicker">TERMINAL CERO</p><h2 id="panel-title">OPCIONES</h2><div id="panel-content"></div></div></section>
     <section id="hud" class="hud hidden" aria-live="polite">
-      <div class="hud-top"><div class="hud-status"><span class="status-dot"></span><span id="wave-status">OLEADA EN CURSO</span></div><div class="points-block"><small>PUNTOS</small><strong id="points-value">500</strong></div></div>
+      <div class="hud-top"><div class="hud-status"><span class="status-dot"></span><span id="wave-status">OLEADA EN CURSO</span></div></div>
       <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
       <div class="interact-prompt hidden" id="interact-prompt"><kbd>E</kbd><span id="interact-label">INTERACTUAR</span></div>
       <div class="round-banner hidden" id="round-banner"><small>CONTENCIÓN</small><strong>RONDA <span id="banner-round">01</span></strong></div>
-      <div class="hud-bottom"><div class="survival-readout"><div class="round-readout"><small>RONDA</small><strong id="round-value">01</strong></div><div class="health-readout"><div class="health-icon">+</div><div><small>ESTADO</small><div class="health-track"><span id="health-fill"></span></div></div><strong id="health-value">100</strong></div></div><div class="weapon-readout"><small id="weapon-class">PISTOLA INICIAL</small><strong id="weapon-name">M1911</strong><span class="ammo-row"><b id="ammo-mag">8</b><i>/</i><span id="ammo-reserve">24</span></span></div></div>
+      <div class="hud-bottom"><div class="survival-readout"><div class="round-readout"><small>RONDA</small><strong id="round-value">01</strong></div><div class="health-readout"><div class="health-icon">+</div><div><small>ESTADO</small><div class="health-track"><span id="health-fill"></span></div></div><strong id="health-value">100</strong></div></div><div class="weapon-readout"><div class="points-block"><small>PUNTOS</small><strong id="points-value">500</strong></div><small id="weapon-class">PISTOLA INICIAL</small><strong id="weapon-name">M1911</strong><span class="ammo-row"><b id="ammo-mag">8</b><i>/</i><span id="ammo-reserve">24</span></span></div></div>
       <div class="damage-flash" id="damage-flash"></div>
     </section>
     <section id="pause-screen" class="screen modal-screen hidden"><div class="modal-card"><p class="eyebrow amber">PARTIDA EN PAUSA</p><h2>RESPIRA.<br><em>POR AHORA.</em></h2><button class="menu-button primary" data-action="resume"><span>01</span><strong>REANUDAR</strong><b>→</b></button><button class="menu-button" data-action="pause-options"><span>02</span><strong>OPCIONES</strong><b>+</b></button><button class="menu-button" data-action="restart"><span>03</span><strong>REINICIAR PARTIDA</strong><b>↻</b></button><button class="menu-button" data-action="main-menu"><span>04</span><strong>VOLVER AL MENÚ</strong><b>↗</b></button></div></section>
