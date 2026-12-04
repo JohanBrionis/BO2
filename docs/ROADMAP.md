@@ -1,45 +1,34 @@
-# Ruta de desarrollo — Última Guardia
+# Estado de Terminal Cero frente al prompt inicial
 
-Objetivo: un FPS de supervivencia 3D para navegador, instalable como PWA y con caché offline opcional. El primer mapa es una arena compacta basada en el patio y la sala del Bus Depot de TranZit, sin autobús, con una grieta de lava. El arte del juego se crea para este proyecto, no se extrae de BO2.
+La primera entrega es una arena original de supervivencia en solitario. Se puede recorrer el patio, entrar a la sala de espera y abrir pasos laterales que cambian las rutas de la horda. El mapa tiene una grieta de lava y un andén vacío.
 
-## Fase 0 — Base local y flujo de partida (completada)
+| Fase del prompt | Estado antes de esta revisión | Resultado de esta revisión |
+| --- | --- | --- |
+| 0. Diseño técnico | La escena, la lógica y la interfaz vivían en el mismo archivo. | Simulación independiente del render. Datos de arena, arsenal y balance separados. |
+| 1. Motor y escena | El avance de la partida dependía del ritmo de renderizado y los disparos recorrían todas las mallas. | Simulación de 60 pasos por segundo, movimiento con aceleración y rayos de colisión con volúmenes simples. Cámara interpolada, FOV animado, captura del ratón y aviso de WebGL 2. |
+| 2. Arena | Estación y patio con lava. Existía código para puertas que el mapa no usaba. | Dos pasos interiores de pago, ruta central libre, coberturas y señalización. Mismos volúmenes para colisión y navegación. Aparición separada y fuera de vista cuando es posible. |
+| 3. Supervivencia | Rondas y puntos básicos, daño instantáneo y un temporizador compartido. | Anticipación del golpe, colisión de línea de visión, daño de lava creciente, breve protección tras un golpe, regeneración y récord local con ronda, puntos y bajas. |
+| 4. Menús e interfaz | Menú adaptable y HUD con FPS. | Menús y HUD adaptables, pausa que detiene el juego, confirmaciones, controles consultables, dificultad, sensibilidad, inversión vertical y ajustes por canal de audio. |
+| 5. Economía y armas | Cinco configuraciones y caja instantánea. | 38 armas jugables en la caja, siete familias de modelos, modos semiautomático y automático, munición con límite, inventario de dos armas y refuerzo por arma. Caja con revelado, recogida, plazo y enfriamiento. |
+| 6. IA y balance | Enemigos con giro hacia el jugador y ataques por distancia. | Campo de distancias compartido, separación de la horda, rodeos, aparición, preparación, golpe, recuperación, aturdimiento y caída. Tres dificultades, bonus de ronda y suministros de campo. |
+| 7. Arte y ambiente | Mallas por piezas, materiales básicos y dos tonos de fondo. | Zombi riggeado con tres variantes visuales, animaciones por estado, siete siluetas de armas, recarga y apuntado animados. Materiales con relieve en Alta, sombras estáticas, luces locales, niebla por zona, brasas y audio espacial por eventos. |
+| 8. Optimización y entrega | Resolución adaptable, instalador PWA e iniciador BAT. | Límite de píxeles por perfil, reducción automática, enemigos instanciados, geometría estática agrupada, reutilización de partículas y carga del motor al iniciar. El menú y la pausa detienen el render 3D. |
 
-- Inicio desde `Iniciar_Ultima_Guardia.bat` sin instalar Node ni permisos de administrador.
-- Three.js empaquetado en el proyecto; el servidor local entrega HTML, módulos y recursos con sus tipos MIME.
-- Menú principal, opciones, controles, créditos, pausa, reinicio y derrota.
-- Estado de partida, rondas, puntos, salud, munición, compras, caja aleatoria y mejora.
+## Decisiones de la primera arena
 
-## Fase 1 — Arena legible y controles FPS (en curso)
+- **Dificultad.** Normal empieza con seis zombis de 68 de salud. Un disparo cercano a la cabeza con la Ferro 8 puede eliminar a uno en la primera ronda. Dos impactos al cuerpo alcanzan si el zombi está cerca. La dificultad sube en cantidad, salud, velocidad y daño con límites. El inicio de ronda y el descanso aparecen en el HUD.
+- **Economía.** Empiezas con 500 puntos. Hay un armero con Paso 16 por 500, otro con Dupla 2 por 450 y un dispensador de munición cerca del inicio. Los pasos cuestan 400 cada uno. La caja cuesta 950 y evita sortear lo que ya llevas. Si ya llevas dos armas, una compra o recogida sustituye el arma equipada. Si un premio caduca, la caja devuelve el saldo. El banco cuesta 3.250 y el refuerzo dura hasta que termine la partida.
+- **Suministros.** Los zombis pueden dejar una baliza de reserva o un bono de guardia temporal. La primera repone las reservas de las armas que ya llevas. El segundo duplica puntos de combate durante 19 segundos. Hay un límite de un suministro en el suelo y la lava se excluye como lugar de aparición.
+- **Presentación.** El menú usa una ilustración local estática. Durante la partida, la visibilidad y el color de la niebla se ajustan entre patio y sala. El perfil Rendimiento agrupa las siluetas, limita partículas y mantiene un presupuesto bajo de píxeles. Alta añade materiales con más detalle, luces y haces ambientales.
+- **Datos y arte.** Las 38 configuraciones tienen nombre, estadísticas, mejora, reglas de caja y presentación por familia. Los modelos riggeados y los sonidos sintéticos procedurales son los recursos de esta fase. Hay siete familias, dos poses principales de manos y colores por variante. Todavía faltan modelos y clips únicos para cada arma.
 
-- Mantener despejadas las rutas entre el patio, la sala de espera y el cráter de lava; ubicar compras en laterales accesibles.
-- Colisiones con posición de mundo correcta, movimiento sin atascarse en esquinas y campo de navegación para los enemigos.
-- Teclado y ratón con sprint, apuntado al usar clic derecho, recarga, interacción y selección de armas por 1–4.
-- Niebla naranja cálida, iluminación de lava, ceniza y bruma ambiental.
-- Comprobar el flujo de menú/pausa y la partida en un navegador con WebGL habilitado.
+## Qué falta
 
-## Fase 2 — Arte y lectura de combate (en curso)
+- Afinar animación de manos, transiciones y audio de cada familia mediante más sesiones de juego. Sustituir gradualmente el arte procedural donde se necesiten modelos con mayor detalle y clips diseñados a mano.
+- Hacer pruebas de rendimiento sostenido y temperatura en teléfonos Android e iOS físicos de gama baja.
+- Considerar barricadas reparables, otros tipos de zombi y más atrezzo una vez estabilizado el equilibrio de la arena. El lanzamiento local no requiere otro mapa ni un empaquetador de escritorio.
+- Evaluar un fondo 3D animado de menú como opción de calidad cuando haya presupuesto de render.
 
-- Texturas originales locales para asfalto, concreto y metal oxidado.
-- Ilustración original para el menú, señalética del mapa y sprites locales de niebla, polvo, brasas e impacto.
-- Rig jerárquico del zombi con pelvis, columna, pecho, cabeza, brazos, antebrazos, muslos y tibias; ciclos de marcha y embestida.
-- Primer modelo de arma en primera persona: M1911 de baja poligonización, modelada con geometría propia y sin extraer recursos de BO2.
-- Animaciones de balanceo, retroceso, fogonazo, recarga, apuntado y FOV; feedback de impacto, daño, puntuación y cambio de ronda.
-- HUD con puntos y munición en la esquina derecha, ronda roja abajo a la izquierda y lectura adaptable a pantalla táctil.
-- Añadir más elementos de estación que sirvan como referencias visuales sin bloquear las rutas.
+## Verificación y diagnóstico
 
-## Fase 3 — Sistemas de supervivencia
-
-- Balancear daño, cadencia, munición y economía con partidas observadas en varias rondas.
-- Completar arsenal original por categorías, con modelos, sonidos y valores de juego propios.
-- Mejorar caja aleatoria, drops, barricadas y tipos de enemigo de forma incremental.
-- Persistencia local de ajustes y récord; asegurar reinicio completo del estado de la partida.
-
-## Fase 4 — Optimización y plataformas
-
-- Medir rendimiento y memoria; reducir resolución dinámica si hace falta.
-- Controles táctiles tipo FPS, interfaz adaptable, PWA instalable y perfil de calidad baja para móvil.
-- Empaquetado opcional para escritorio y guía de distribución del proyecto offline.
-
-## Criterio para cerrar cada fase
-
-La fase se cierra al verificar sus rutas principales en navegador local, comprobar que los recursos se cargan desde archivos incluidos y resolver los bloqueos que impidan avanzar o combatir. Las cifras de armas y el contenido se amplían después de que el circuito base sea consistente.
+Las pruebas de lógica se ejecutan con `node --test tools/tests/session.test.mjs`. Para inspeccionar una partida, pulsa `F3` o abre la página con `?debug=1`. El diagnóstico muestra el presupuesto de render, los estados de IA y las marcas de colisión y aparición.

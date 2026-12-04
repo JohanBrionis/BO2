@@ -2,69 +2,120 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="Prototipo local de supervivencia FPS en Terminal Cero.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Supervivencia 3D por rondas en una terminal abandonada.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/images/app-icon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#101414">
+  <meta name="theme-color" content="#101617">
   <title>Última Guardia — Terminal Cero</title>
   <link rel="stylesheet" href="./src/style.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
   <main id="app">
-    <canvas id="game" aria-label="Vista 3D del juego"></canvas>
-    <div class="grain" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
-    <div id="fps-counter" class="fps-counter" aria-live="off" aria-label="Fotogramas por segundo"><span>FPS</span> <b id="fps-value">--</b></div>
-    <section id="main-menu" class="screen screen-menu">
-      <div class="menu-top"><span class="eyebrow"><i></i> ARCHIVO DE CONTENCIÓN · 07</span><span class="build-tag">PROTOTIPO LOCAL <b>0.3</b></span></div>
-      <div class="title-block">
-        <p class="eyebrow amber">COLOMBIA · ZONA DE EVACUACIÓN</p>
-        <h1>ÚLTIMA<br><em>GUARDIA</em></h1>
-        <div class="title-rule"><span></span><small>TERMINAL CERO</small><span></span></div>
-        <p class="logline">La última ruta terminó. La noche no.</p>
+    <canvas id="game" aria-label="Vista 3D del juego" hidden></canvas>
+
+    <section id="main-menu" class="screen screen-menu" aria-labelledby="game-title">
+      <div class="menu-title">
+        <p class="location"><i></i><span>TERMINAL CERO</span></p>
+        <h1 id="game-title"><span>Última</span><strong>Guardia</strong></h1>
+        <p class="mode-label">Supervivencia en solitario</p>
       </div>
-      <nav class="menu-actions" aria-label="Menú principal">
-        <button class="menu-button primary" data-action="play"><span>01</span><strong>INICIAR PARTIDA</strong><b>→</b></button>
-        <button class="menu-button" data-action="options"><span>02</span><strong>OPCIONES</strong><b>+</b></button>
-        <button class="menu-button" data-action="controls"><span>03</span><strong>CONTROLES</strong><b>+</b></button>
-        <button class="menu-button" data-action="credits"><span>04</span><strong>CRÉDITOS</strong><b>+</b></button>
-        <button id="install-app-button" class="menu-button install-action" data-action="install"><span>05</span><strong>INSTALAR EN ESTE DISPOSITIVO</strong><b>↓</b></button>
-      </nav>
-      <div class="menu-footer"><span>UNA EXPERIENCIA DE SUPERVIVENCIA</span><span>UN JUGADOR · JUEGO SIN CONEXIÓN</span></div>
-      <aside class="menu-intel"><div class="intel-mark">!</div><div><b>SEÑAL INTERMITENTE</b><p>Movimiento detectado entre la niebla.<br>Las barreras no aguantarán mucho.</p></div></aside>
+      <div class="menu-stack">
+        <nav class="menu-actions" aria-label="Menú principal">
+          <button type="button" class="menu-button primary" data-action="play"><span>Iniciar partida</span><b aria-hidden="true">→</b></button>
+          <button type="button" class="menu-button" data-action="options"><span>Opciones</span><b aria-hidden="true">+</b></button>
+          <button type="button" class="menu-button" data-action="controls"><span>Controles</span><b aria-hidden="true">+</b></button>
+          <button type="button" class="menu-button" data-action="credits"><span>Créditos</span><b aria-hidden="true">+</b></button>
+          <button type="button" class="menu-button" data-action="install" id="install-app-button"><span>Instalar aplicación</span><b aria-hidden="true">↓</b></button>
+        </nav>
+        <p id="boot-status" class="boot-status" role="status" hidden>Cargando la terminal…</p>
+        <div id="best-record" class="record" hidden>
+          <span>Mejor partida</span><b id="best-values"></b>
+        </div>
+      </div>
+      <noscript>Activa JavaScript para jugar.</noscript>
     </section>
-    <section id="subpanel" class="screen subpanel hidden" aria-live="polite"><div class="panel-card"><button id="panel-close" class="close-button" aria-label="Cerrar">×</button><p class="eyebrow amber" id="panel-kicker">TERMINAL CERO</p><h2 id="panel-title">OPCIONES</h2><div id="panel-content"></div></div></section>
-    <section id="hud" class="hud hidden" aria-live="polite">
-      <div class="hud-top"><div class="hud-status"><span class="status-dot"></span><span id="wave-status">OLEADA EN CURSO</span></div></div>
-      <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
-      <div class="interact-prompt hidden" id="interact-prompt"><kbd>E</kbd><span id="interact-label">INTERACTUAR</span></div>
-      <div class="round-banner hidden" id="round-banner"><small>CONTENCIÓN</small><strong>RONDA <span id="banner-round">01</span></strong></div>
-      <div class="hud-bottom"><div class="survival-readout"><div class="round-readout"><small>RONDA</small><strong id="round-value">01</strong></div><div class="health-readout"><div class="health-icon">+</div><div><small>ESTADO</small><div class="health-track"><span id="health-fill"></span></div></div><strong id="health-value">100</strong></div></div><div class="weapon-readout"><div class="points-block"><small>PUNTOS</small><strong id="points-value">500</strong></div><small id="weapon-class">PISTOLA INICIAL</small><strong id="weapon-name">M1911</strong><span class="ammo-row"><b id="ammo-mag">8</b><i>/</i><span id="ammo-reserve">24</span></span></div></div>
-      <div class="damage-flash" id="damage-flash"></div>
+
+    <section id="hud" class="hud" aria-label="Marcadores de partida" hidden>
+      <div class="vignette" aria-hidden="true"></div>
+      <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
+      <div class="hud-status"><span id="wave-status">Oleada en curso</span><strong id="wave-remaining"></strong></div>
+      <div class="fps-counter" aria-label="Fotogramas por segundo"><b id="fps-value">—</b> FPS</div>
+      <div id="crosshair" class="crosshair" aria-hidden="true"><span></span><i></i><b>×</b></div>
+      <div id="round-banner" class="round-banner" aria-live="polite" hidden><span>Ronda</span><strong id="banner-round">01</strong></div>
+      <div id="interact-prompt" class="interact-prompt" hidden><kbd id="interact-key">E</kbd><span id="interact-label"></span></div>
+      <div id="supply-bonus" class="supply-bonus" hidden></div>
+      <div class="survival-readout">
+        <div class="round-readout"><span>Ronda</span><strong id="round-value">01</strong></div>
+        <div class="health-readout">
+          <strong id="health-value">100</strong><span>Salud</span><div class="health-track"><i id="health-fill"></i></div>
+        </div>
+      </div>
+      <div class="weapon-readout">
+        <div class="points-block"><span>Puntos</span><strong id="points-value">500</strong></div>
+        <div class="ammo-row"><strong id="ammo-mag">8</strong><span>/</span><b id="ammo-reserve">24</b></div>
+        <span id="weapon-name" class="weapon-name">Ferro 8</span><span id="weapon-status" class="weapon-status"></span>
+      </div>
+      <pre id="diagnostics" class="diagnostics" hidden></pre>
     </section>
-    <section id="pause-screen" class="screen modal-screen hidden"><div class="modal-card"><p class="eyebrow amber">PARTIDA EN PAUSA</p><h2>RESPIRA.<br><em>POR AHORA.</em></h2><button class="menu-button primary" data-action="resume"><span>01</span><strong>REANUDAR</strong><b>→</b></button><button class="menu-button" data-action="pause-options"><span>02</span><strong>OPCIONES</strong><b>+</b></button><button class="menu-button" data-action="restart"><span>03</span><strong>REINICIAR PARTIDA</strong><b>↻</b></button><button class="menu-button" data-action="main-menu"><span>04</span><strong>VOLVER AL MENÚ</strong><b>↗</b></button></div></section>
-    <section id="gameover-screen" class="screen modal-screen hidden"><div class="modal-card gameover-card"><p class="eyebrow amber">SEÑAL PERDIDA</p><h2>LA TERMINAL<br><em>HA CAÍDO.</em></h2><div class="result-grid"><div><small>RONDA</small><b id="result-round">01</b></div><div><small>BAJAS</small><b id="result-kills">00</b></div><div><small>PUNTOS</small><b id="result-points">000</b></div></div><button class="menu-button primary" data-action="restart"><span>01</span><strong>INTENTAR DE NUEVO</strong><b>→</b></button><button class="menu-button" data-action="main-menu"><span>02</span><strong>VOLVER AL MENÚ</strong><b>↗</b></button></div></section>
-    <section id="mobile-controls" class="mobile-controls" aria-label="Controles táctiles">
+
+    <button type="button" id="capture-hint" class="capture-hint" data-action="capture" hidden>Capturar el ratón</button>
+
+    <section id="mobile-controls" class="mobile-controls" aria-label="Controles táctiles" hidden>
       <div id="touch-look-zone" class="touch-look-zone" aria-hidden="true"></div>
-      <div id="move-pad" class="move-pad" aria-label="Joystick de movimiento"><span class="pad-caption">MOVER</span><div id="move-stick" class="move-stick"></div></div>
-      <div class="mobile-actions">
-        <button class="touch-button touch-pause" data-action="pause" aria-label="Pausar">Ⅱ</button>
-        <button class="touch-button touch-fire" data-touch="fire" aria-label="Disparar">FUEGO</button>
-        <button class="touch-button touch-aim" data-touch="aim" aria-label="Apuntar">MIRA</button>
-        <button class="touch-button touch-jump" data-touch="jump" aria-label="Saltar">↑</button>
-        <button class="touch-button touch-crouch" data-touch="crouch" aria-label="Agacharse">↓</button>
-        <button class="touch-button touch-reload" data-touch="reload" aria-label="Recargar">REC</button>
-        <button class="touch-button touch-interact" data-touch="interact" aria-label="Interactuar">USAR</button>
-        <button class="touch-button touch-sprint" data-touch="sprint" aria-label="Correr">CORRER</button>
-        <button class="touch-button touch-swap" data-touch="swap" aria-label="Cambiar arma">ARMA</button>
+      <div id="move-pad" class="move-pad" aria-label="Joystick de movimiento"><div id="move-stick" class="move-stick"></div></div>
+      <button type="button" class="touch-button touch-pause" data-action="pause" aria-label="Pausar"></button>
+      <button type="button" class="touch-button touch-sprint" data-touch="sprint" aria-pressed="false">Correr</button>
+      <div class="touch-actions">
+        <button type="button" class="touch-button touch-swap" data-touch="swap" aria-label="Cambiar arma">Arma</button>
+        <button type="button" class="touch-button touch-jump" data-touch="jump" aria-label="Saltar">Saltar</button>
+        <button type="button" class="touch-button touch-aim" data-touch="aim" aria-pressed="false" aria-label="Apuntar">Mira</button>
+        <button type="button" class="touch-button touch-fire" data-touch="fire" aria-label="Disparar">Fuego</button>
+        <button type="button" class="touch-button touch-crouch" data-touch="crouch" aria-pressed="false" aria-label="Agacharse">Agacha</button>
+        <button type="button" class="touch-button touch-reload" data-touch="reload" aria-label="Recargar">Carga</button>
+        <button type="button" class="touch-button touch-interact" data-touch="interact" aria-label="Interactuar">Usar</button>
       </div>
-      <div id="rotate-hint" class="rotate-hint"><b>GIRA EL TELÉFONO</b><span>Juega en horizontal para tener espacio para moverte y apuntar.</span></div>
     </section>
-    <div class="corner-note" id="corner-note">WASD MOVER <span>·</span> RATÓN MIRAR <span>·</span> E USAR</div>
+
+    <section id="pause-screen" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="panel-card">
+        <h2 id="pause-title">En pausa</h2>
+        <div class="panel-actions">
+          <button type="button" class="menu-button primary" data-action="resume"><span>Reanudar</span><b aria-hidden="true">→</b></button>
+          <button type="button" class="menu-button" data-action="pause-options">Opciones</button>
+          <button type="button" class="menu-button" data-action="pause-controls">Controles</button>
+          <button type="button" class="menu-button" data-action="confirm-restart">Reiniciar partida</button>
+          <button type="button" class="menu-button" data-action="confirm-menu">Volver al menú</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameover-screen" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="panel-card gameover-card">
+        <h2 id="result-title">La terminal ha caído</h2>
+        <div class="result-grid">
+          <div><span>Ronda</span><b id="result-round">01</b></div>
+          <div><span>Bajas</span><b id="result-kills">0</b></div>
+          <div><span>Puntuación</span><b id="result-points">0</b></div>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="menu-button primary" data-action="restart"><span>Intentar de nuevo</span><b aria-hidden="true">→</b></button>
+          <button type="button" class="menu-button" data-action="main-menu">Volver al menú</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="subpanel" class="screen overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+      <div class="panel-card">
+        <button type="button" class="close-button" data-action="panel-back" aria-label="Cerrar">×</button>
+        <h2 id="panel-title" tabindex="-1"></h2>
+        <div id="panel-content"></div>
+      </div>
+    </section>
   </main>
 </body>
 </html>

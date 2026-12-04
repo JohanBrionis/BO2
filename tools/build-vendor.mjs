@@ -1,5 +1,4 @@
 import { build } from 'esbuild';
-import { gzipSync } from 'node:zlib';
 import { writeFile } from 'node:fs/promises';
 
 const result = await build({
@@ -13,5 +12,5 @@ const result = await build({
 
 const output = result.outputFiles[0];
 if (!output) throw new Error('esbuild no produjo el bundle de Three.js.');
-await writeFile('vendor/three.module.js.gz', gzipSync(output.contents, { level: 9 }));
+await writeFile('vendor/three.module.js', output.contents);
 console.log('Bundle local de Three.js actualizado.');

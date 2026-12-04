@@ -1,56 +1,40 @@
-# Última Guardia: Terminal Cero
+# Última Guardia — Terminal Cero
 
-Prototipo original de supervivencia FPS en el patio de una terminal de Green Run, con una grieta de lava atravesando el acceso. Está hecho con HTML, CSS, JavaScript y Three.js 0.180.0. La librería de gráficos autocontenida está comprimida en vendor/three.module.js.gz y se descomprime en memoria; el juego no descarga dependencias en ejecución.
+Supervivencia 3D por rondas en una terminal abandonada. Recorre el patio y la sala de espera, rodea la grieta de lava y abre pasos con los puntos que ganas al combatir. El juego incluye 38 armas, un depósito de suministros, mejoras y tres dificultades.
 
 ## Iniciar
 
-En Windows no hace falta instalar Node.js ni ejecutar npm install. Windows PowerShell, incluido con Windows, sirve el juego en localhost; no requiere permisos de administrador.
+En Windows, descarga y extrae el repositorio completo. Abre **Iniciar_Ultima_Guardia.bat**. PowerShell, incluido con Windows, sirve el juego en `http://127.0.0.1:3000/` y abre el navegador. Para este inicio no necesitas instalar Node.js ni tener permisos de administrador. Cierra la ventana del servidor cuando termines.
 
-    Iniciar_Ultima_Guardia.bat
+Para desarrollo con Node.js, puedes usar `npm start`. Se necesita un navegador con WebGL 2. Si el motor 3D no inicia, revisa que la aceleración gráfica del navegador esté habilitada.
 
-El iniciador abre http://127.0.0.1:3000 en tu navegador. Cierra la ventana minimizada del servidor para detenerlo.
-
-El navegador debe tener WebGL y aceleración por hardware habilitados para jugar en 3D. Si aparece el aviso de WebGL, activa “Usar aceleración por hardware cuando esté disponible” en Configuración > Sistema de Brave o Chrome y reinicia el navegador. Esto no requiere permisos de administrador.
-
-Para desarrollo con Node.js, también se puede ejecutar npm start.
-
-Para recompilar el bundle de Three.js, instala las dependencias de desarrollo mientras tengas internet y ejecuta npm run build:vendor. Esto no es necesario para jugar.
+En móvil, abre la página HTTPS. Puedes jugar en horizontal o vertical e instalar el acceso desde el menú. Cuando el navegador termine de guardar la primera carga, el juego puede abrirse sin conexión. Vuelve a cargar con Internet para recibir actualizaciones.
 
 ## Controles
 
-- WASD: moverse.
-- Ratón: mirar.
-- Clic izquierdo: disparar.
-- Shift: correr.
-- E: comprar, abrir o interactuar.
-- R: recargar.
-- Esc: pausa.
+| Acción | Teclado y ratón | Móvil |
+| --- | --- | --- |
+| Moverse y mirar | WASD y ratón | Joystick izquierdo y arrastre a la derecha |
+| Disparar y apuntar | Clic izquierdo y derecho | Fuego y Mira |
+| Correr, agacharse y saltar | Shift, Ctrl o C, espacio | Correr, Agacha y Saltar |
+| Recargar, usar y cambiar de arma | R, E, teclas 1–2 o rueda | Carga, Usar y Arma |
+| Pausar | Esc | Botón superior izquierdo |
 
-### Móvil
+**Opciones** guarda dificultad, sensibilidad, inversión vertical, gráficos y los niveles de audio en este navegador. Para priorizar FPS, usa **Automática** o **Rendimiento**. **Alta** activa los materiales con relieve, luz local y haces de niebla. Puedes controlar sombras y partículas por separado.
 
-Abre la página HTTPS en el teléfono y gíralo a horizontal. El joystick de la izquierda mueve al jugador; arrastrar la zona derecha gira la cámara. Los botones en pantalla disparan, apuntan, saltan, se agachan, recargan, interactúan, corren y cambian de arma. El menú incluye **Instalar en este dispositivo**: Chrome ofrece la instalación directa y Safari muestra los pasos para añadir el acceso a la pantalla de inicio. La app sigue cargándose desde el navegador.
+## Desarrollo y entrega
 
-El alojamiento HTTPS permite instalar el juego web como PWA. La primera carga requiere internet; después el service worker conserva el juego, el motor y el arte para que también pueda abrirse sin conexión. Para obtener cambios de una versión publicada, vuelve a cargar con internet.
+El juego, el motor y los recursos se sirven desde el repositorio. Para regenerar la copia de Three.js con sus dependencias de desarrollo, ejecuta `npm run build:vendor`. Para comprobar la lógica se usa `node --test tools/tests/session.test.mjs`.
 
-## Publicar una versión estática
+- `src/core` contiene el ciclo de juego, los controles, el audio y la persistencia.
+- `src/gameplay`, `src/ai` y `src/data` contienen la arena, el combate, la navegación y las reglas.
+- `src/render` y `src/ui` contienen los modelos, la escena y la interfaz.
+- `assets` contiene arte local. El inicio sin conexión se prepara en `service-worker.js`.
 
-El proyecto no necesita un proceso de compilación: en Netlify selecciona el repositorio y usa directorio de publicación `.`; en Cloudflare Pages usa el preset **None**, comando de compilación vacío y directorio de salida `.`. Ambos son opciones de alojamiento gratuito con límites propios del proveedor. Todo el motor y el arte están guardados dentro del repositorio.
+Para alojarlo en Netlify o Cloudflare Pages, configura el repositorio como **sitio estático**, sin comando de compilación y con `.` como directorio de salida.
 
-## Estado actual
-
-Prototipo 0.4: patio y sala de espera de la estación, sin bus, con un corte hundido de lava y daño de exposición que escala si el jugador permanece dentro. Los zombis que pisan lava se encienden y estallan al morir, con daño de proximidad. El FOV base se ajustó a 65° y la imagen usa niebla naranja, iluminación cálida y HUD de ronda a la izquierda y puntos/munición a la derecha. En móvil, los objetivos táctiles se distribuyen en una cuadrícula sin solaparse; el menú incluye instrucciones para instalar la PWA.
-
-La imagen del menú, las texturas de asfalto, concreto, metal y autobús, la señal de la terminal y los sprites de bruma, polvo e impactos se sirven desde `assets/`. No se cargan recursos de Internet. El zombi usa un rig jerárquico de huesos con marcha y embestida; su malla aún es de baja poligonización. La M1911 y la HUD son diseños originales inspirados por la disposición de las referencias, no archivos extraídos de BO2. Barricadas, enemigos especiales y arsenal completo se trabajarán por fases. Consulta [docs/ROADMAP.md](docs/ROADMAP.md).
-
-## Estructura
-
-- src/main.js: escena, lógica de partida e interfaces.
-- src/style.css: interfaz, menús y HUD.
-- assets/images, assets/textures y assets/sprites: arte local original para menú y escena.
-- vendor/three.module.js.gz: copia comprimida local del motor 3D.
-- tools/server.mjs: servidor local sin dependencias.
+Consulta el [estado frente al prompt inicial](docs/ROADMAP.md) y las [referencias de diseño](docs/REFERENCIA_TRANZIT.md).
 
 ## Licencias
 
-- Three.js 0.180.0: licencia MIT. Ver THREE-LICENSE.txt.
-- Los demás elementos visuales y sonoros del prototipo son originales para este proyecto.
+Three.js 0.180.0 se distribuye con su licencia MIT en [THREE-LICENSE.txt](THREE-LICENSE.txt). Las mallas, texturas, señalización y síntesis de audio de Terminal Cero se crearon para el proyecto.
