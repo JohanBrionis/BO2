@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ultima-guardia-static-v5';
+const CACHE_NAME = 'ultima-guardia-static-v6';
 const APP_SHELL = [
   './',
   './index.html',
