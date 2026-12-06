@@ -1,3 +1,4 @@
+import { makeInfected } from './infectados.js';
 import { enemyHeight } from '../ai/horde.js';
 import { RULES } from '../data/rules.js';
 
@@ -82,6 +83,10 @@ function beveledSolid(THREE) {
 }
 
 export function makeCrowd(THREE, parent) {
+  return makeInfected(THREE, parent, () => makeFallbackCrowd(THREE, parent));
+}
+
+function makeFallbackCrowd(THREE, parent) {
   const root = new THREE.Object3D(), parts = [];
   const matte = new THREE.MeshLambertMaterial();
   const bright = new THREE.MeshBasicMaterial({ toneMapped: false });
@@ -240,163 +245,4 @@ export function makeCrowd(THREE, parent) {
   return draw;
 }
 
-const VIEW_PROFILES = {
-  compact: { length: .34, width: .105, height: .09, stock: 0, magazine: .139, barrel: .13 },
-  smg: { length: .52, width: .141, height: .121, stock: .11, magazine: .19, barrel: .11 },
-  rifle: { length: .67, width: .136, height: .127, stock: .23, magazine: .18, barrel: .19 },
-  shotgun: { length: .69, width: .147, height: .114, stock: .23, magazine: .086, barrel: .24 },
-  lmg: { length: .77, width: .185, height: .158, stock: .26, magazine: .20, barrel: .19 },
-  precision: { length: .83, width: .132, height: .116, stock: .28, magazine: .11, barrel: .24 },
-  special: { length: .61, width: .185, height: .161, stock: .17, magazine: .14, barrel: .12 }
-};
-
-export function makeViewModel(THREE, camera, sprite) {
-  const root = new THREE.Group();
-  root.renderOrder = 3;
-  camera.add(root);
-  const shape = beveledSolid(THREE), unitBox = new THREE.BoxGeometry(), tube = new THREE.CylinderGeometry(1, 1, 1, 10);
-  const tintMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, depthTest: false, depthWrite: false });
-  const steel = new THREE.Color(0x586a72), dark = new THREE.Color(0x2c383d), grip = new THREE.Color(0x60483b);
-  const cloth = new THREE.Color(0x41574d), hand = new THREE.Color(0x2b3a3a);
-  const cuff = new THREE.Color(0x677971), metalEdge = new THREE.Color(0x788890);
-  const accent = new THREE.MeshLambertMaterial({ color: 0x8bd4cf, depthTest: false, depthWrite: false });
-  const lit = new THREE.MeshBasicMaterial({ color: 0x88fff2, depthTest: false, depthWrite: false });
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: sprite, color: 0xffdb9d, depthTest: false, depthWrite: false,
-    blending: THREE.AdditiveBlending, toneMapped: false
-  }));
-  flash.renderOrder = 5;
-  flash.visible = false;
-  root.add(flash);
-
-  function piece(group, shape, tint, position, size, rotation) {
-    const mesh = addMesh(THREE, group, shape, tint.isMaterial ? tint : tintMaterial, position, size, rotation);
-    if (tint.isColor) mesh.userData.tint = tint;
-    return mesh;
-  }
-  function finish(group) {
-    batchMeshes(THREE, group, (point, color, mesh) => {
-      if (mesh.userData.tint) color.copy(mesh.userData.tint);
-      else color.setRGB(1, 1, 1);
-    });
-  }
-  const support = new THREE.Group();
-  support.renderOrder = 3;
-  root.add(support);
-  piece(support, shape, cloth, [-.161, -.17, .077], [.15, .15, .49], [.24, .07, .13]);
-  piece(support, shape, cuff, [-.137, -.174, -.034], [.153, .147, .04], [.24, .07, .13]);
-  piece(support, shape, hand, [-.082, -.144, -.142], [.142, .112, .19], [.15, 0, .23]);
-  piece(support, shape, hand, [-.032, -.081, -.191], [.085, .092, .126], [0, -.31, -.24]);
-  finish(support);
-  const arm = new THREE.Group();
-  arm.renderOrder = 3;
-  root.add(arm);
-  piece(arm, shape, cloth, [.094, -.263, .153], [.188, .169, .53], [.41, -.13, -.31]);
-  piece(arm, shape, hand, [.036, -.152, -.025], [.145, .156, .203], [-.13, -.08, -.1]);
-  piece(arm, shape, cuff, [.075, -.218, .092], [.177, .135, .041], [.39, -.12, -.28]);
-  piece(arm, unitBox, accent, [.139, -.231, .007], [.019, .049, .088], [0, -.18, -.25]);
-  finish(arm);
-  const models = new Map();
-  let current, currentId = '', aim = 0, kick = 0, pulse = 0, sway = 0;
-  let lastTime = 0;
-
-  function build(type) {
-    const config = VIEW_PROFILES[type];
-    const { length, width, height, stock, magazine, barrel } = config;
-    const group = new THREE.Group(), receiver = new THREE.Group(), mag = new THREE.Group();
-    group.renderOrder = receiver.renderOrder = mag.renderOrder = 3;
-    root.add(group);
-    group.add(receiver, mag);
-    piece(receiver, shape, steel, [0, 0, -.08 - length * .38], [width, height, length]);
-    for (const x of [-width * .43, width * .43]) {
-      piece(receiver, unitBox, metalEdge, [x, height * .18, -.105 - length * .37], [.010, .008, length * .79]);
-    }
-    piece(receiver, shape, dark, [0, -.05, -.09 - length * .3], [width * .91, height * .51, length * .94]);
-    piece(receiver, shape, grip, [0, -.145, .013], [width * .79, .19, .128], [-.24, 0, 0]);
-    piece(receiver, unitBox, dark, [0, -.106, -.09], [width * .43, .028, .151]);
-    if (stock) piece(receiver, shape, grip, [0, -.03, .06 + stock * .29], [width * .72, .142, stock]);
-    piece(mag, shape, dark, [0, -.083 - magazine * .46, type === 'compact' ? .01 : -.18],
-      [width * (type === 'lmg' ? 1.24 : .7), magazine, type === 'lmg' ? .29 : .139], [-.098, 0, 0]);
-    const end = -.08 - length * .88;
-    const barrels = type === 'shotgun' ? [-.029, .029] : [0];
-    for (const x of barrels) {
-      piece(receiver, tube, dark, [x, .012, end - barrel * .31], [.031, barrel, .031], [Math.PI / 2, 0, 0]);
-      piece(receiver, tube, steel, [x, .012, end - barrel * .72], [.036, .046, .036], [Math.PI / 2, 0, 0]);
-      piece(receiver, tube, dark, [x, .012, end - barrel * .75], [.0245, .048, .0245], [Math.PI / 2, 0, 0]);
-    }
-    for (let i = 0; i < 5; i++) {
-      piece(receiver, unitBox, dark, [0, height * .49, -.23 - i * length * .105],
-        [width * .86, .022, type === 'compact' ? .014 : .024]);
-    }
-    for (const x of [-.022, .022]) {
-      piece(receiver, unitBox, steel, [x, height * .66, -.055], [.013, .037, .057]);
-    }
-    piece(receiver, unitBox, accent, [0, height * .63, end + .04], [.021, .041, .037]);
-    piece(receiver, unitBox, accent, [-width * .5, -.005, -.102], [.008, .021, .075]);
-    if (type === 'precision') {
-      piece(receiver, tube, dark, [0, .121, -.27], [.048, .29, .048], [Math.PI / 2, 0, 0]);
-      piece(receiver, tube, accent, [0, .121, -.125], [.039, .012, .039], [Math.PI / 2, 0, 0]);
-    }
-    if (type === 'special') {
-      for (const x of [-width * .49, width * .49]) {
-        piece(receiver, unitBox, lit, [x, .011, -.37], [.022, .034, .237]);
-      }
-    }
-    finish(receiver);
-    finish(mag);
-    group.traverse(node => { if (node.isMesh) node.renderOrder = 4; });
-    const model = { group, mag, end: end - barrel * .78, height, type };
-    models.set(type, model);
-    return model;
-  }
-
-  function select(weapon) {
-    const spec = weapon.spec;
-    const id = spec.id + String(weapon.upgraded);
-    if (id === currentId) return;
-    currentId = id;
-    if (current) current.group.visible = false;
-    current = models.get(spec.model) || build(spec.model);
-    current.group.visible = true;
-    accent.color.setHSL(weapon.upgraded ? .103 : .45 + (spec.variant % 4) * .031,
-      weapon.upgraded ? .85 : .38, weapon.upgraded ? .61 : .64);
-    flash.position.set(0, .014, current.end);
-  }
-
-  function draw(game, paused, reduced) {
-    select(game.weapon);
-    const time = game.time;
-    const dt = Math.max(0, Math.min(.15, time - lastTime));
-    lastTime = time;
-    const p = game.player;
-    aim += ((p.aim ? 1 : 0) - aim) * Math.min(1, dt * 13);
-    sway += ((p.sprint ? 1 : 0) - sway) * Math.min(1, dt * 10);
-    kick = Math.max(0, kick - dt * 5.6);
-    pulse = Math.max(0, pulse - dt);
-    const progress = game.reloadLeft ? 1 - game.reloadLeft / (game.weapon.upgraded ? game.weapon.spec.upgrade.reload : game.weapon.spec.reload) : 0;
-    const dip = game.reloadLeft ? Math.sin(progress * Math.PI) : 0;
-    const bob = (reduced ? .24 : 1) * Math.min(1, p.moving / 4.35);
-    const stride = Math.sin(time * (p.sprint ? 13 : 9)) * bob;
-    root.position.set(.267 * (1 - aim) + stride * .008, -.213 + aim * (.142 - current.height * .51) -
-      dip * .136 - sway * .092 + stride * .009, -.53 + .039 * aim + .08 * kick);
-    root.rotation.set(.028 + kick * .15 + dip * .31 + sway * .12, -.034 * (1 - aim) + stride * .013,
-      .026 + sway * .24 + dip * .49 + stride * .026);
-    support.rotation.x = dip * .54;
-    support.position.z = dip * .15;
-    current.mag.position.y = -.15 * dip;
-    current.mag.position.x = -.03 * dip;
-    flash.visible = pulse > 0 && !paused && !reduced;
-    flash.scale.setScalar(.17 + .10 * kick);
-    flash.material.opacity = Math.min(1, pulse / .075);
-  }
-
-  function shot(recoil) {
-    kick = Math.min(1.8, kick * .7 + recoil);
-    pulse = .069;
-  }
-
-  function reset() {
-    lastTime = aim = sway = kick = pulse = 0;
-  }
-  return { draw, shot, reset };
-}
+export { makeViewModel } from './arsenal.js';

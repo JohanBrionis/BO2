@@ -1,34 +1,23 @@
-# Estado de Terminal Cero frente al prompt inicial
+# Estado de Terminal Cero
 
-La primera entrega es una arena original de supervivencia en solitario. Se puede recorrer el patio, entrar a la sala de espera y abrir pasos laterales que cambian las rutas de la horda. El mapa tiene una grieta de lava y un andén vacío.
+La versión actual ofrece una partida de supervivencia en solitario en una estación con un patio, un andén vacío y una sala de espera. El objetivo es superar la propia marca de rondas. La grieta central daña por exposición y puede prender a los infectados que la cruzan.
 
-| Fase del prompt | Estado antes de esta revisión | Resultado de esta revisión |
-| --- | --- | --- |
-| 0. Diseño técnico | La escena, la lógica y la interfaz vivían en el mismo archivo. | Simulación independiente del render. Datos de arena, arsenal y balance separados. |
-| 1. Motor y escena | El avance de la partida dependía del ritmo de renderizado y los disparos recorrían todas las mallas. | Simulación de 60 pasos por segundo, movimiento con aceleración y rayos de colisión con volúmenes simples. Cámara interpolada, FOV animado, captura del ratón y aviso de WebGL 2. |
-| 2. Arena | Estación y patio con lava. Existía código para puertas que el mapa no usaba. | Dos pasos interiores de pago, ruta central libre, coberturas y señalización. Mismos volúmenes para colisión y navegación. Aparición separada y fuera de vista cuando es posible. |
-| 3. Supervivencia | Rondas y puntos básicos, daño instantáneo y un temporizador compartido. | Anticipación del golpe, colisión de línea de visión, daño de lava creciente, breve protección tras un golpe, regeneración y récord local con ronda, puntos y bajas. |
-| 4. Menús e interfaz | Menú adaptable y HUD con FPS. | Menús y HUD adaptables, pausa que detiene el juego, confirmaciones, controles consultables, dificultad, sensibilidad, inversión vertical y ajustes por canal de audio. |
-| 5. Economía y armas | Cinco configuraciones y caja instantánea. | 38 armas jugables en la caja, siete familias de modelos, modos semiautomático y automático, munición con límite, inventario de dos armas y refuerzo por arma. Caja con revelado, recogida, plazo y enfriamiento. |
-| 6. IA y balance | Enemigos con giro hacia el jugador y ataques por distancia. | Campo de distancias compartido, separación de la horda, rodeos, aparición, preparación, golpe, recuperación, aturdimiento y caída. Tres dificultades, bonus de ronda y suministros de campo. |
-| 7. Arte y ambiente | Mallas por piezas, materiales básicos y dos tonos de fondo. | Zombi riggeado con tres variantes visuales, animaciones por estado, siete siluetas de armas, recarga y apuntado animados. Materiales con relieve en Alta, sombras estáticas, luces locales, niebla por zona, brasas y audio espacial por eventos. |
-| 8. Optimización y entrega | Resolución adaptable, instalador PWA e iniciador BAT. | Límite de píxeles por perfil, reducción automática, enemigos instanciados, geometría estática agrupada, reutilización de partículas y carga del motor al iniciar. El menú y la pausa detienen el render 3D. |
+| Área | Lo que se puede jugar |
+| --- | --- |
+| Progresión | Tres dificultades, oleadas, descanso entre rondas, puntuación por impacto y baja, bonificación de oleada, suministros de munición y doble puntuación. |
+| Economía | Dos armeros, munición, dos pasos de pago, caja de 950 con apertura y premio 3D recogible, dos espacios de inventario y taller de refuerzo. |
+| Ventajas | Vigor suma 60 de salud máxima. Pulso acorta un 33 % la recarga. Brisa aumenta un 18 % la carrera. Retorno te devuelve al patio con tres segundos de protección y consume todas tus ventajas. |
+| Ventana oeste | Los infectados de esa entrada arrancan cuatro tablones. Se pueden reponer uno por interacción. Las primeras seis reparaciones de cada oleada dan 10 puntos cada una. |
+| Horda | Un campo de navegación compartido respeta puertas y colisiones. La horda anuncia golpes, persigue, rodea, retrocede al recibir ciertos impactos y cae. Desde la ronda 3 hay corredores y desde la 4 hay infectados más resistentes. |
+| Modelos y sonido | 38 armas con geometrías distintas, manos animadas, máquinas con rótulo propio, infectados con rostro y uniforme, sangre regulable. Sonidos espaciales del edificio, enemigos y equipo. |
+| Móvil | Joystick analógico, dos zonas de disparo, giro al arrastrar el gatillo derecho, botones con un 60 % de transparencia, menú adaptable, instalación web y opciones de cámara y efectos. |
+| Guardado | Al completar una ronda se conserva un punto de continuación local con las armas, munición, saldo, puertas, tablones y ventajas. La derrota lo cierra. El récord se conserva por dificultad. |
+| Gráficos | Niebla por zona, superficies fotografiadas, iluminación y sombras según el perfil, geometría estática agrupada, dos niveles de detalle para la horda, presupuesto de efectos y resolución adaptativa. |
 
-## Decisiones de la primera arena
+## Cómo verificar una versión
 
-- **Dificultad.** Normal empieza con seis zombis de 68 de salud. Un disparo cercano a la cabeza con la Ferro 8 puede eliminar a uno en la primera ronda. Dos impactos al cuerpo alcanzan si el zombi está cerca. La dificultad sube en cantidad, salud, velocidad y daño con límites. El inicio de ronda y el descanso aparecen en el HUD.
-- **Economía.** Empiezas con 500 puntos. Hay un armero con Paso 16 por 500, otro con Dupla 2 por 450 y un dispensador de munición cerca del inicio. Los pasos cuestan 400 cada uno. La caja cuesta 950 y evita sortear lo que ya llevas. Si ya llevas dos armas, una compra o recogida sustituye el arma equipada. Si un premio caduca, la caja devuelve el saldo. El banco cuesta 3.250 y el refuerzo dura hasta que termine la partida.
-- **Suministros.** Los zombis pueden dejar una baliza de reserva o un bono de guardia temporal. La primera repone las reservas de las armas que ya llevas. El segundo duplica puntos de combate durante 19 segundos. Hay un límite de un suministro en el suelo y la lava se excluye como lugar de aparición.
-- **Presentación.** El menú usa una ilustración local estática. Durante la partida, la visibilidad y el color de la niebla se ajustan entre patio y sala. El perfil Rendimiento agrupa las siluetas, limita partículas y mantiene un presupuesto bajo de píxeles. Alta añade materiales con más detalle, luces y haces ambientales.
-- **Datos y arte.** Las 38 configuraciones tienen nombre, estadísticas, mejora, reglas de caja y presentación por familia. Los modelos riggeados y los sonidos sintéticos procedurales son los recursos de esta fase. Hay siete familias, dos poses principales de manos y colores por variante. Todavía faltan modelos y clips únicos para cada arma.
+Ejecuta `node --test tools/tests/*.test.mjs` para comprobar la simulación. Las pruebas cubren movimiento, puertas, ataques, lava, remontar una partida, recompensas, caja, bebidas, barricadas y los 38 modelos de arma en sus dos niveles de daño.
 
-## Qué falta
+Para comparar teléfonos, abre `tools/benchmark.html` desde el mismo servidor. La prueba corta dura 18 segundos. La de 15 minutos permite ver el comportamiento con el dispositivo caliente. Incluye inicio de ronda, patio con 16 infectados y sala interior. Anota el perfil, la resolución, los FPS medianos y el percentil 95 del tiempo por cuadro. En partida el contador muestra los FPS y el modo F3 o `?debug=1` añade los tiempos, la posición y el coste de render.
 
-- Afinar animación de manos, transiciones y audio de cada familia mediante más sesiones de juego. Sustituir gradualmente el arte procedural donde se necesiten modelos con mayor detalle y clips diseñados a mano.
-- Hacer pruebas de rendimiento sostenido y temperatura en teléfonos Android e iOS físicos de gama baja.
-- Considerar barricadas reparables, otros tipos de zombi y más atrezzo una vez estabilizado el equilibrio de la arena. El lanzamiento local no requiere otro mapa ni un empaquetador de escritorio.
-- Evaluar un fondo 3D animado de menú como opción de calidad cuando haya presupuesto de render.
-
-## Verificación y diagnóstico
-
-Las pruebas de lógica se ejecutan con `node --test tools/tests/session.test.mjs`. Para inspeccionar una partida, pulsa `F3` o abre la página con `?debug=1`. El diagnóstico muestra el presupuesto de render, los estados de IA y las marcas de colisión y aparición.
+La referencia de producción para Android de entrada es 30 FPS de mediana y un percentil 95 de hasta 50 ms. Quedan por validar sesiones sostenidas en Android e iOS físicos y el iniciador en un Windows sin privilegios. Las pruebas de Chromium con emulación táctil se ejecutan aparte de esas comprobaciones.

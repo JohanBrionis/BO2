@@ -1,9 +1,9 @@
 import { FlowField } from '../ai/navigation.js';
 import { chooseSpawn, enemyHeight, fall, resetEnemy, stepHorde, switchPhase } from '../ai/horde.js';
-import { DIFFICULTIES, RULES, waveRules } from '../data/rules.js';
+import { BARRICADE_RULES, DIFFICULTIES, PERKS, RULES, waveRules } from '../data/rules.js';
 import { STARTER_ID, WEAPON_BY_ID, chooseSupply, createWeapon, weaponStats } from '../data/weapons.js';
 import {
-  EYE_HEIGHT, GATES, PLAYER_START, STATIONS, clearSight, createArena, inLava, moveInArena, rayBox, solidDistance
+  EYE_HEIGHT, GATES, PLAYER_START, STATIONS, WINDOW, WINDOW_SPAWN, clearSight, createArena, inLava, moveInArena, rayBox, solidDistance
 } from './arena.js';
 
 const FLOOR_RATE = .68;
@@ -32,6 +32,14 @@ export class Session {
     this.weapons = [createWeapon(STARTER_ID)];
     this.equipped = 0;
     this.reloadLeft = 0;
+    this.reloadDuration = 0;
+    this.drinkLeft = 0;
+    this.lastDrink = null;
+    this.perks = new Set();
+    this.rescues = 0;
+    this.safeUntil = 0;
+    this.barricade = { boards: BARRICADE_RULES.capacity, paid: 0, lastRepair: -10,
+      collider: this.arena.find(solid => solid.id === WINDOW.id) };
     this.fireLeft = 0;
     this.pressUntil = -1;
     this.heat = 0;
@@ -63,6 +71,8 @@ export class Session {
 
   get weapon() { return this.weapons[this.equipped]; }
 
+  get maxHealth() { return RULES.health + (this.perks.has('vigor') ? 60 : 0); }
+
   get alive() {
     let count = 0;
     for (const enemy of this.enemies) if (enemy.state !== 'dying') count++;
@@ -79,14 +89,16 @@ export class Session {
     this.pending = this.wave.count;
     this.spawnLeft = this.round === 1 ? 1.25 : .72;
     this.spawnWait = 0;
+    this.barricade.paid = 0;
     this.intermission = 0;
     this.bannerUntil = this.time + 1.9;
     this.emit('round', { round: this.round });
   }
 
   look(dx, dy, sensitivity, invert) {
-    this.player.yaw -= dx * sensitivity;
-    this.player.pitch = clamp(this.player.pitch - dy * sensitivity * (invert ? -1 : 1), -LOOK_LIMIT, LOOK_LIMIT);
+    const rate = this.player.aim ? sensitivity * .72 : sensitivity;
+    this.player.yaw -= dx * rate;
+    this.player.pitch = clamp(this.player.pitch - dy * rate * (invert ? -1 : 1), -LOOK_LIMIT, LOOK_LIMIT);
   }
 
   step(dt, input) {
@@ -94,6 +106,7 @@ export class Session {
     this.time += dt;
     this.immunity = Math.max(0, this.immunity - dt);
     this.fireLeft = Math.max(0, this.fireLeft - dt);
+    this.drinkLeft = Math.max(0, this.drinkLeft - dt);
     this.heat = Math.max(0, this.heat - dt * 2.5);
     this.move(dt, input);
     this.updateGates(dt);
@@ -101,8 +114,8 @@ export class Session {
     this.updateDrop();
     this.updateLava(dt);
     if (this.over) return;
-    if (this.time - this.lastDamage > RULES.recoveryDelay && this.health < RULES.health) {
-      this.health = Math.min(RULES.health, this.health + RULES.recoveryPerSecond * dt);
+    if (this.time - this.lastDamage > RULES.recoveryDelay && this.health < this.maxHealth) {
+      this.health = Math.min(this.maxHealth, this.health + RULES.recoveryPerSecond * dt);
     }
     if (this.reloadLeft > 0) {
       this.reloadLeft = Math.max(0, this.reloadLeft - dt);
@@ -131,9 +144,10 @@ export class Session {
     p.previousY = p.y;
     p.previousZ = p.z;
     const norm = Math.max(1, Math.hypot(input.forward, input.side));
-    p.aim = input.aim && this.reloadLeft === 0;
-    p.sprint = input.sprint && input.forward > .25 && !p.aim && !input.crouch && this.reloadLeft === 0;
-    const speed = input.crouch ? 2.15 : p.sprint ? 6.45 : p.aim ? 3.05 : 4.35;
+    p.aim = input.aim && this.reloadLeft === 0 && !this.drinkLeft;
+    p.sprint = input.sprint && input.forward > .25 && !p.aim && !input.crouch && !this.reloadLeft && !this.drinkLeft;
+    const sprintSpeed = this.perks.has('brisa') ? 6.45 * 1.18 : 6.45;
+    const speed = input.crouch ? 2.15 : p.sprint ? sprintSpeed : p.aim ? 3.05 : 4.35;
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     const targetX = (cos * input.side - sin * input.forward) * speed / norm;
     const targetZ = (-sin * input.side - cos * input.forward) * speed / norm;
@@ -184,6 +198,7 @@ export class Session {
     }
     const enemy = this.enemyPool.pop();
     resetEnemy(enemy, spot[0], spot[1], this.round, this.wave, this.player, this.random);
+    enemy.atWindow = spot === WINDOW_SPAWN && this.barricade.boards > 0;
     this.enemies.push(enemy);
     this.pending--;
     this.spawnLeft = this.wave.interval * (.88 + this.random() * .24);
@@ -207,12 +222,26 @@ export class Session {
   }
 
   damage(amount, source) {
-    if (this.over || (source !== 'lava' && this.immunity > 0)) return false;
+    if (this.over || this.safeUntil > this.time || (source !== 'lava' && this.immunity > 0)) return false;
     if (source !== 'lava') this.immunity = .53;
     this.lastDamage = this.time;
     this.health = Math.max(0, this.health - amount);
     this.emit('hurt', { source });
     if (this.health === 0) {
+      if (this.perks.has('retorno')) {
+        this.perks.clear();
+        this.rescues++;
+        this.health = this.maxHealth;
+        this.safeUntil = this.time + 3;
+        this.lavaClock = this.lavaExposure = this.drinkLeft = this.reloadLeft = 0;
+        this.inLava = false;
+        Object.assign(this.player, { ...PLAYER_START, previousX: PLAYER_START.x, previousZ: PLAYER_START.z,
+          y: EYE_HEIGHT, previousY: EYE_HEIGHT, jump: 0, lift: 0, vx: 0, vz: 0, aim: false });
+        this.navLeft = 0;
+        this.notify('Retorno activado · 3 s de protección. Recupera tus ventajas.', 3);
+        this.emit('revive');
+        return true;
+      }
       this.over = true;
       this.emit('defeat');
     }
@@ -226,7 +255,7 @@ export class Session {
   }
 
   fire() {
-    if (this.fireLeft > 0 || this.reloadLeft > 0) return;
+    if (this.over || this.fireLeft > 0 || this.reloadLeft > 0 || this.drinkLeft > 0) return;
     this.pressUntil = -1;
     const weapon = this.weapon;
     if (weapon.mag === 0) {
@@ -272,7 +301,7 @@ export class Session {
         this.headByEnemy[target.id] |= Number(head);
       }
       if (nearest < spec.range && (!impact || (target && !impact.enemy))) {
-        impact = { x: p.x + dx * nearest, y: p.y + dy * nearest, z: p.z + dz * nearest, enemy: !!target };
+        impact = { x: p.x + dx * nearest, y: p.y + dy * nearest, z: p.z + dz * nearest, enemy: !!target, head };
       }
     }
     this.emit('shot', { recoil: spec.recoil, profile: spec.audio, impact });
@@ -304,7 +333,7 @@ export class Session {
     fall(enemy);
     this.kills++;
     this.reward(head ? RULES.headElimination : RULES.elimination, true);
-    this.emit('kill', { x: enemy.x, z: enemy.z, burning: enemy.burn > 0 });
+    this.emit('kill', { x: enemy.x, z: enemy.z, head, burning: enemy.burn > 0, variant: enemy.variant });
     const p = this.player;
     if (enemy.burn > 0) {
       const distance = Math.hypot(p.x - enemy.x, p.z - enemy.z);
@@ -345,10 +374,11 @@ export class Session {
   }
 
   reload() {
-    if (this.over || this.reloadLeft > 0) return false;
+    if (this.over || this.reloadLeft > 0 || this.drinkLeft > 0) return false;
     const weapon = this.weapon, stats = weaponStats(weapon);
     if (weapon.mag >= stats.magSize || weapon.reserve === 0) return false;
-    this.reloadLeft = stats.reload;
+    this.reloadDuration = stats.reload * (this.perks.has('pulso') ? .67 : 1);
+    this.reloadLeft = this.reloadDuration;
     this.emit('reload');
     return true;
   }
@@ -401,6 +431,13 @@ export class Session {
   offer(station = this.nearby) {
     if (!station) return null;
     switch (station.kind) {
+      case 'perk': {
+        const drink = PERKS[station.perkId];
+        if (this.perks.has(station.perkId)) return { label: drink.name + ' activa', price: null };
+        return { label: drink.name + ' · ' + drink.effect, price: drink.price };
+      }
+      case 'barricade': return { label: this.barricade.boards === BARRICADE_RULES.capacity
+        ? 'Ventana asegurada' : 'Reparar tablón · ' + this.barricade.boards + '/4', price: null };
       case 'gate': return { label: 'Abrir ' + station.label.toLowerCase(), price: station.price };
       case 'weapon': {
         const spec = WEAPON_BY_ID[station.weapon];
@@ -428,15 +465,19 @@ export class Session {
   }
 
   interact() {
-    if (this.over) return;
+    if (this.over || this.drinkLeft > 0) return;
     const station = this.closestStation();
     this.nearby = station;
     if (!station) return;
+    if (station.kind === 'barricade') {
+      this.repairWindow();
+      return;
+    }
     if (station.kind === 'box' && this.box.state === 'prize') {
       this.addWeapon(this.box.prize.id);
       this.notify('Suministro recogido');
       this.box = { state: 'cooldown', timer: RULES.boxCooldown, prize: null };
-      this.emit('purchase', station);
+      this.emit('boxClaim', station);
       return;
     }
     const offer = this.offer(station);
@@ -453,7 +494,14 @@ export class Session {
       this.emit('denied');
       return;
     }
-    if (station.kind === 'gate') {
+    if (station.kind === 'perk') {
+      this.perks.add(station.perkId);
+      this.lastDrink = station.perkId;
+      this.drinkLeft = .86;
+      this.reloadLeft = 0;
+      if (station.perkId === 'vigor') this.health = Math.min(this.maxHealth, this.health + 60);
+      this.notify(station.label + ' · ' + PERKS[station.perkId].effect, 2.2);
+    } else if (station.kind === 'gate') {
       this.gates[station.id].paid = true;
       this.notify(station.label + ' abierto');
     } else if (offer.owned) {
@@ -494,6 +542,35 @@ export class Session {
         this.navLeft = 0;
       }
     }
+  }
+
+  setBoards(count) {
+    const window = this.barricade;
+    window.boards = count;
+    if (window.collider.open === (count === 0)) return;
+    window.collider.open = count === 0;
+    this.flow.rebuildGrid();
+    this.navLeft = 0;
+  }
+
+  repairWindow() {
+    const window = this.barricade;
+    if (window.boards >= BARRICADE_RULES.capacity || this.time - window.lastRepair < BARRICADE_RULES.repairTime) return;
+    if (!window.boards) {
+      const inFrame = actor => Math.abs(actor.x - WINDOW.x) < .44 && Math.abs(actor.z - WINDOW.z) < 1.2;
+      if (inFrame(this.player) || this.enemies.some(enemy => enemy.state !== 'dying' && inFrame(enemy))) {
+        this.notify('Despeja el marco para colocar el tablón');
+        return;
+      }
+    }
+    window.lastRepair = this.time;
+    this.setBoards(window.boards + 1);
+    if (window.paid < BARRICADE_RULES.paidPerWave) {
+      this.reward(BARRICADE_RULES.payout);
+      window.paid++;
+    }
+    this.notify('Ventana oeste · ' + window.boards + '/4 tablones', .65);
+    this.emit('repair', WINDOW);
   }
 
   updateBox(dt) {

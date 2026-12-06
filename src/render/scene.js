@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { makeCrowd, makeViewModel } from './meshes.js';
 import { makeWorld } from './world.js';
+import { makeBlood } from './blood.js';
 
 export function createTerminal(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -39,6 +40,7 @@ export function createTerminal(canvas) {
   };
   const world = makeWorld(THREE, scene, load, load('sprites/ember.svg'));
   const crowd = makeCrowd(THREE, scene);
+  const blood = makeBlood(THREE, scene);
   const view = makeViewModel(THREE, camera, load('sprites/muzzle-flash.svg'));
   const viewProjection = new THREE.Matrix4(), frustum = new THREE.Frustum();
   const outdoorFog = new THREE.Color(0x524744), indoorFog = new THREE.Color(0x354547);
@@ -117,7 +119,9 @@ export function createTerminal(canvas) {
     camera.position.set(p.previousX + (p.x - p.previousX) * alpha, p.previousY + (p.y - p.previousY) * alpha,
       p.previousZ + (p.z - p.previousZ) * alpha);
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
-    const targetFov = p.aim ? (game.weapon.spec.type === 'precision' ? 47 : 55) : p.sprint ? 71 : 65;
+    const baseFov = settings.fov;
+    const targetFov = baseFov - (p.aim ? (game.weapon.spec.type === 'precision' ? 18 : 10) : 0) +
+      (p.sprint && settings.cameraMotion ? 6 : 0);
     fov += (targetFov - fov) * Math.min(1, dt * 12);
     if (Math.abs(camera.fov - fov) >= .08) {
       camera.fov = fov;
@@ -138,12 +142,14 @@ export function createTerminal(canvas) {
     }
     world.draw(game, budget.profile, settings, camera.position);
     crowd(game.enemies, game.time, alpha, camera, frustum, budget.profile.details);
-    view.draw(game, paused, settings.reduced);
+    blood.draw(game.time, budget.profile, settings);
+    view.draw(game, paused, settings.reduced || !settings.cameraMotion);
     renderer.render(scene, camera);
   }
 
   function event(event, game, budget, settings) {
     if (event.type === 'shot') view.shot(event.recoil);
+    blood.event(event, game, budget.profile, settings);
     world.effects(event, game.time, budget.profile, settings.reduced);
   }
 
@@ -154,6 +160,7 @@ export function createTerminal(canvas) {
     camera.updateProjectionMatrix();
     inside = 0;
     world.reset();
+    blood.reset();
     view.reset();
   }
 

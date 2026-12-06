@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de rendimiento · Terminal Cero</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191b;color:#f2f1e5;font:16px/1.45 system-ui}canvas{display:block;width:100vw;height:100dvh}section{position:absolute;top:8px;left:8px;right:8px;max-width:39rem;padding:12px;background:#10191bea}p{margin:4px}button,select{font:inherit;padding:8px}output{display:block;white-space:pre-line}
+</style>
+<canvas id="view"></canvas><section><strong>Rendimiento de la estación</strong>
+<p id="instructions">Compara el arranque, la ronda inicial, una horda en el patio y el interior. Mantén esta pestaña visible.</p>
+<label>Duración <select id="duration"><option value="18">18 segundos</option><option value="900">15 minutos</option></select></label>
+<button id="run">Iniciar prueba</button><output id="report" aria-live="polite"></output></section><script type="module" src="./benchmark.js"></script></html>

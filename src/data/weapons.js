@@ -1,5 +1,4 @@
-// Each row defines a playable weapon. Meshes, icons and sound profiles are shared
-// by family. The numbers describe the arcade simulation.
+// Weapon IDs also key their visual designs. Families supply default simulation and audio profiles.
 export const FAMILIES = Object.freeze({
   compact: { label: 'Compacta', icon: 'CP', model: 'compact', audio: 'light', animation: 'compact' },
   smg: { label: 'Subfusil', icon: 'SF', model: 'smg', audio: 'light', animation: 'short' },

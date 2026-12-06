@@ -1,0 +1,5 @@
+# Guardias de la terminal
+
+Las mallas del rostro, manos, ojos, dentadura, chaqueta, pantalón y calzado, y las texturas que les sirven de base, proceden de los recursos CC0 de MakeHuman. Se usaron los GLB de la distribución CharacterCreator de Kasper Olesen en la revisión 852e48f316b90a0937234886630e4fb4cdfd1f78. [Licencia de MakeHuman](https://www.makehumancommunity.org/about/license.html) · [Licencia de los archivos distribuidos](https://github.com/kblood/CharacterCreator/blob/852e48f316b90a0937234886630e4fb4cdfd1f78/LICENSE-NOTES.md) · [Fuentes](https://github.com/kblood/CharacterCreator/tree/852e48f316b90a0937234886630e4fb4cdfd1f78/output)
+
+Para Terminal Cero se reformaron los rostros, se ajustaron los uniformes y se hornearon las texturas envejecidas en un solo atlas. Se añadieron los accesorios, las poses y la animación para los tres papeles de la horda. El modelo local contiene dos niveles de detalle, 15 articulaciones y un máximo de dos influencias por vértice. Los archivos de juego son `guardias.bin` e `infectados-atlas.webp`.

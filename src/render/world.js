@@ -1,5 +1,6 @@
 import { GATES, LAVA, SPAWNS, STATION, STATIONS } from '../gameplay/arena.js';
 import { addMesh, batchMeshes } from './meshes.js';
+import { makeFixtures } from './fixtures.js';
 
 function canvasTexture(THREE, width, height, draw) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
@@ -19,8 +20,8 @@ export function makeWorld(THREE, scene, load, sprite) {
   const base = (color, map) => new THREE.MeshLambertMaterial({ color, vertexColors: true, map: map || null });
   const prop = color => new THREE.MeshLambertMaterial({ color });
   const basic = color => new THREE.MeshBasicMaterial({ color });
-  const asphalt = load('textures/asphalt.svg', 6, 5);
-  const concrete = load('textures/concrete.svg', 4, 2);
+  const asphalt = load('textures/pista-cuarteada.webp', 2.8, 3.1);
+  const concrete = load('textures/muros-terminal.webp', 2.8, 1.0);
   const rust = load('textures/oxidized-metal.svg', 1.4, 1.5);
   const materials = {
     asphalt: base(0xb5babc, asphalt), paving: base(0xbcbfb3, concrete),
@@ -28,14 +29,13 @@ export function makeWorld(THREE, scene, load, sprite) {
     metal: base(0x53626a), tile: base(0x687b7e), darkGlass: base(0x415254),
     paint: base(0xb59a56), sign: base(0x293635)
   };
-  const warm = basic(0xffc479), cool = basic(0x7ee1db), red = basic(0xe26e46);
-  const marker = basic(0xb4e4d7), off = basic(0x3f4a47), lampGlass = basic(0x9deddc);
-  const metal = prop(0x4d595b), gateMaterial = prop(0x62666a), trim = prop(0x262e2e);
+  const warm = basic(0xffc479), cool = basic(0x7ee1db), off = basic(0x3f4a47);
+  const gateMaterial = prop(0x62666a), trim = prop(0x262e2e);
   const lampPools = [];
   const gateMeshes = new Map();
   const surfaceMeshes = [], detailedSurfaces = new Map();
   let highProfile = false;
-  let cover, prizeMesh, cacheIndicator;
+  const fixtures = makeFixtures(THREE, scene, load);
   const texts = [];
 
   function kit(group, position, size, material, rotation) {
@@ -62,7 +62,12 @@ export function makeWorld(THREE, scene, load, sprite) {
     }
     color.setRGB(r, g, b);
   }
+  // These collision proxies have separate, fitted furniture meshes.
+  const fitted = new Set(STATIONS.filter(s => ['box', 'upgrade', 'perk', 'barricade'].includes(s.kind)).map(s => s.id));
   for (const solid of STATION) {
+    if (fitted.has(solid.id) || (solid.x === -5.7 && solid.z === -4.38) ||
+        (solid.x === -8.9 && solid.z === 7.7) || (solid.x === -12.65 && solid.z === 10.7) ||
+        (solid.x === 12.85 && solid.z === 6.6)) continue;
     fixed([solid.x, solid.y, solid.z], [solid.w, solid.h, solid.d], materials[solid.material],
       undefined, solid.z < -2.1 && Math.abs(solid.x) < 11, solid.h > 1.6 || solid.y > 4.2);
   }
@@ -125,28 +130,16 @@ export function makeWorld(THREE, scene, load, sprite) {
       fixed([(i - 4) * .184, -.004, z], [.072, .019, .38], materials.metal);
     }
   }
-  for (const [x, z] of [[-12.65, 10.7], [12.85, 6.6]]) {
-    fixed([x, .42, z], [1.4, .28, 2.62], materials.metal);
-    fixed([x, 1.52, z], [1.33, .09, 2.42], materials.rust);
-    for (const dx of [-.65, .65]) for (const dz of [-.88, .88]) {
-      const wheel = addMesh(THREE, outdoor, new THREE.CylinderGeometry(.214, .214, .115, 9),
-        materials.beam, [x + dx, .22, z + dz], undefined, [0, 0, Math.PI / 2]);
-      wheel.userData.temporary = true;
-    }
-  }
-  for (const [x, z, w, d] of [[-2.71, 4.78, .35, 3.65], [2.71, 4.82, .40, 3.66], [-.58, 7, 2.42, .39], [.6, 2.99, 2.4, .25]]) {
-    fixed([x, -.06, z], [w, .18, d], materials.rust, [0, .063, 0]);
-  }
-
   function sign(label, position, size, color, yaw = 0) {
     texts.push({ label, position, size, yaw, color });
   }
-  sign('TERMINAL CERO', [0, 3.54, -1.694], [7.18, .54], '#91eadc');
-  sign('ANDÉN 01', [-6.88, 4.538, 5.96], [2.9, .31], '#96e0d5');
+  sign('TERMINAL CERO', [0, 3.55, -1.494], [6.32, .55], '#b8f2d8');
+  sign('ANDÉN 01', [-6.88, 4.63, 6.045], [2.50, .21], '#b4e9dc');
   sign('SALA DE ESPERA', [0, 3.26, -10.68], [5.1, .42], '#e2c790');
   sign('PASO OESTE', [-9.64, 3.35, -4.68], [2.16, .28], '#edaa66', Math.PI / 2);
   sign('PASO ESTE', [9.65, 3.35, -4.68], [2.16, .28], '#edaa66', -Math.PI / 2);
-  sign('PELIGRO · LAVA', [0, .23, 7.21], [2.13, .27], '#ffd37d');
+  fixed([5.15, 1.38, 3.825], [.46, .34, .054], materials.paint);
+  sign('FALLA', [5.15, 1.38, 3.86], [.43, .18], '#ffc078');
 
   for (const gate of GATES) {
     const group = new THREE.Group();
@@ -160,24 +153,23 @@ export function makeWorld(THREE, scene, load, sprite) {
   }
 
   for (const station of STATIONS) {
-    if (station.kind === 'gate') continue;
+    if (station.kind === 'perk' || station.kind === 'gate' || station.kind === 'barricade') continue;
+    if (station.kind === 'box') {
+      sign('DEPÓSITO', [station.x, .62, station.z + .446], [.72, .164], '#b3dbbd');
+      continue;
+    }
+    if (station.kind === 'upgrade') {
+      sign('TALLER', [station.x, 1.54, station.z - .076], [.78, .118], '#ffdfab');
+      continue;
+    }
     const solid = STATION.find(piece => piece.id === station.id);
     const { x, z } = station;
-    const rear = station.id === 'ammo' ? -1 : 1;
-    const color = station.kind === 'box' ? '#86f3dd' : station.kind === 'upgrade' ? '#a0e7f6' : '#f4d296';
-    const name = { rifle: 'PASO 16', shotgun: 'DUPLA 2', cache: 'DEPÓSITO', bench: 'BANCO DE CAMPO', ammo: 'MUNICIÓN' }[station.id];
-    fixed([x, solid.h - .15, z + rear * solid.d * .51], [solid.w * .86, .18, .04], materials.sign);
-    fixed([x, solid.h - .36, z + rear * solid.d * .52], [.21, .04, .036], rear === 1 ? cool : warm);
-    sign(name, [x, solid.h - .15, z + rear * (solid.d * .51 + .028)], [solid.w * .83, .155], color, rear === 1 ? 0 : Math.PI);
-    if (station.id === 'cache') {
-      cover = new THREE.Group();
-      cover.position.set(x, solid.h - .014, z - solid.d * .43);
-      kit(cover, [0, .073, solid.d * .43], [solid.w * 1.04, .135, solid.d * 1.04], metal);
-      cacheIndicator = kit(cover, [0, .15, solid.d * .69], [.64, .025, .047], off);
-      scene.add(cover);
-      prizeMesh = addMesh(THREE, scene, new THREE.OctahedronGeometry(.22), marker, [x, 1.46, z], [1.32, 1, .62]);
-      prizeMesh.visible = false;
-    }
+    const front = station.id === 'ammo' ? -1 : 1;
+    const name = { rifle: 'PASO 16', shotgun: 'DUPLA 2', ammo: 'MUNICIÓN' }[station.id];
+    fixed([x, solid.h - .15, z + front * solid.d * .51], [solid.w * .86, .18, .04], materials.sign);
+    fixed([x, solid.h - .36, z + front * solid.d * .52], [.21, .04, .036], front === 1 ? cool : warm);
+    sign(name, [x, solid.h - .15, z + front * (solid.d * .51 + .028)], [solid.w * .83, .155],
+      '#f4d296', front === 1 ? 0 : Math.PI);
   }
 
   const compactMatte = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -215,63 +207,74 @@ export function makeWorld(THREE, scene, load, sprite) {
   }
   outdoor.matrixAutoUpdate = hall.matrixAutoUpdate = false;
 
-  const textHeight = 42;
-  const signs = canvasTexture(THREE, 512, 512, (ctx, w) => {
-    ctx.font = 'bold 24px Arial';
+  const textHeight = 54;
+  const signAtlasHeight = THREE.MathUtils.ceilPowerOfTwo(texts.length * textHeight);
+  const signs = canvasTexture(THREE, 512, signAtlasHeight, (ctx, w) => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    texts.forEach(({ label, color }, i) => {
+    texts.forEach(({ label, size, color }, i) => {
       const y = i * textHeight;
-      ctx.fillStyle = '#142427';
-      ctx.fillRect(2, y + 3, w - 4, textHeight - 6);
-      ctx.strokeStyle = '#426868';
-      ctx.strokeRect(4, y + 4, w - 8, textHeight - 8);
+      const width = Math.min(w, Math.max(90, Math.round(textHeight * size[0] / size[1])));
+      texts[i].width = width;
+      ctx.fillStyle = '#193332';
+      ctx.fillRect(0, y, width, textHeight);
+      ctx.strokeStyle = '#5f8478';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(4, y + 4, width - 8, textHeight - 8);
+      let px = 39;
+      ctx.font = 'bold ' + px + 'px sans-serif';
+      if (ctx.measureText(label).width > width - 18) {
+        px = Math.floor(px * (width - 18) / ctx.measureText(label).width);
+        ctx.font = 'bold ' + px + 'px sans-serif';
+      }
       ctx.fillStyle = color;
-      ctx.fillText(label, w / 2, y + textHeight / 2 + 1);
+      ctx.fillText(label, width / 2, y + textHeight / 2 + 1);
     });
   });
   const signage = new THREE.MeshBasicMaterial({ map: signs, toneMapped: false });
   const signGroup = new THREE.Group();
   scene.add(signGroup);
-  texts.forEach(({ position, size, yaw }, i) => {
+  texts.forEach(({ position, size, yaw, width }, i) => {
     const shape = new THREE.PlaneGeometry(...size);
     const uv = shape.attributes.uv;
     for (let v = 0; v < uv.count; v++) {
-      uv.setY(v, 1 - ((i + 1 - uv.getY(v)) * textHeight) / 512);
+      uv.setXY(v, (.5 + uv.getX(v) * (width - 1)) / 512, 1 - (i * textHeight + .5 + (1 - uv.getY(v)) * (textHeight - 1)) / signAtlasHeight);
     }
     const mesh = addMesh(THREE, signGroup, shape, signage, position, undefined, [0, yaw, 0]);
     mesh.userData.temporary = true;
   });
   batchMeshes(THREE, signGroup);
 
-  const magma = canvasTexture(THREE, 128, 128, (ctx, w, h) => {
-    const image = ctx.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const u = x / w * Math.PI * 2, v = y / h * Math.PI * 2;
-        const a = Math.sin(u * 4 + Math.sin(v * 3) * 1.74 + Math.cos(u + v) * .63);
-        const b = Math.cos(v * 6 + Math.sin(u * 2 - v) * 1.82);
-        const cuts = Math.max(0, 1 - Math.abs(a + b * .61) * 2.0) ** 5;
-        const hot = (.49 + a * .16 + b * .18) * .63 + cuts * .47;
-        const i = (y * w + x) * 4;
-        image.data[i] = 87 + hot * 193;
-        image.data[i + 1] = 21 + hot ** 1.7 * 232;
-        image.data[i + 2] = 12 + hot ** 2.3 * 91;
-        image.data[i + 3] = 255;
-      }
+  const magma = load('textures/falla-basaltica.webp', 1.12, 1.08);
+  const molten = new THREE.MeshBasicMaterial({ map: magma, color: 0xffe2b9, toneMapped: false });
+  const rock = prop(0x464041);
+  rock.vertexColors = true;
+  // An irregular broken lip follows the damage ellipse. Its outer corners meet
+  // the rectangular cut in the asphalt so the sky cannot show through the road.
+  const rimPositions = [], rimColors = [], rimIndices = [], segments = 40;
+  const ringColors = [[.62,.59,.55], [.44,.37,.33], [.67,.28,.12]];
+  for (let i = 0; i < segments; i++) {
+    const a = i * Math.PI * 2 / segments, dx = Math.cos(a), dz = Math.sin(a);
+    const jitter = Math.sin(i * 7.17) * .040 + Math.sin(i * 3.91) * .028;
+    const outside = Math.min(3.06 / Math.max(.001,Math.abs(dx)), 2.15 / Math.max(.001,Math.abs(dz)));
+    rimPositions.push(dx * outside, -.010, dz * outside,
+      dx * (LAVA.rx + .21 + jitter), .004 + jitter * .36, dz * (LAVA.rz + .15 + jitter),
+      dx * (LAVA.rx + jitter), -.171, dz * (LAVA.rz + jitter));
+    for (const color of ringColors) for (const value of color) rimColors.push(value * (.98 + jitter));
+    const next = (i + 1) % segments;
+    for (let j = 0; j < 2; j++) {
+      const b = 3*i+j, n = 3*next+j;
+      rimIndices.push(b,b+1,n, n,b+1,n+1);
     }
-    ctx.putImageData(image, 0, 0);
-  });
-  magma.wrapS = magma.wrapT = THREE.RepeatWrapping;
-  magma.repeat.set(1.44, 1.17);
-  const molten = new THREE.MeshBasicMaterial({ map: magma, color: 0xffdc9b });
-  const rock = prop(0x28252a);
-  const rim = new THREE.RingGeometry(.78, 1, 28);
-  addMesh(THREE, scene, rim, rock, [LAVA.x, -.028, LAVA.z], [2.99, 2.23, 1], [-Math.PI / 2, 0, 0]);
-  addMesh(THREE, scene, new THREE.CircleGeometry(1, 24), rock,
-    [LAVA.x, -.195, LAVA.z], [3.02, 2.24, 1], [-Math.PI / 2, 0, 0]);
-  addMesh(THREE, scene, new THREE.CircleGeometry(1, 28), molten,
-    [LAVA.x, -.131, LAVA.z], [2.56, 1.92, 1], [-Math.PI / 2, 0, 0]);
+  }
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute('position', new THREE.Float32BufferAttribute(rimPositions,3));
+  rim.setAttribute('color', new THREE.Float32BufferAttribute(rimColors,3));
+  rim.setIndex(rimIndices);
+  rim.computeVertexNormals();
+  addMesh(THREE, scene, rim, rock, [LAVA.x,0,LAVA.z]);
+  addMesh(THREE, scene, new THREE.CircleGeometry(1, 40), molten,
+    [LAVA.x, -.145, LAVA.z], [LAVA.rx+.12, LAVA.rz+.12, 1], [-Math.PI / 2, 0, 0]);
 
   const poolTexture = canvasTexture(THREE, 64, 64, (ctx, w, h) => {
     const gradient = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -345,8 +348,8 @@ export function makeWorld(THREE, scene, load, sprite) {
     highProfile = next;
     wetGround.visible = next;
     if (highProfile && detailedSurfaces.size === 0) {
-      const ground = load('textures/asfalto-grava.webp', 7, 6);
-      const plaster = load('textures/hormigon-humedo.webp', 2, 1);
+      const ground = asphalt;
+      const plaster = concrete;
       const alloy = load('textures/acero-oxidado.webp', 2.1, 1.4);
       const maps = {
         asphalt: [ground, .94, .03, .094], paving: [plaster, .65, .06, .063], wall: [plaster, .79, .06, .048],
@@ -395,21 +398,23 @@ export function makeWorld(THREE, scene, load, sprite) {
   }
   function effects(event, time, quality, reduced) {
     if (reduced || !quality.particles) return;
-    if (event.type === 'shot' && event.impact) {
-      const { x, y, z, enemy } = event.impact;
+    if (event.type === 'shot' && event.impact && !event.impact.enemy) {
+      const { x, y, z } = event.impact;
       spark(x, y, z, time, false);
-      if (enemy && quality.particles > 8) spark(x, y, z, time, false);
     }
     if (event.type === 'kill' && event.burning) {
       for (let i = 0; i < (quality.particles > 8 ? 7 : 3); i++) spark(event.x, .94, event.z, time, true);
     }
   }
-  function reset() { for (const part of transients) part.expiry = -1; }
+  function reset() {
+    for (const part of transients) part.expiry = -1;
+    fixtures.reset();
+  }
 
   function draw(game, quality, settings, camera) {
     const t = game.time;
     const drift = settings.reduced ? 0 : t;
-    magma.offset.set(drift * .045, -drift * .029);
+    magma.offset.set(Math.sin(drift * .48) * .007, drift * .005);
     lavaGlow.material.opacity = .47 + Math.sin(drift * 3.2) * .065;
     for (let i = 1; i < lampPools.length; i++) lampPools[i].visible = quality.details;
     fogLayer.visible = settings.fog && quality.details && !settings.reduced;
@@ -422,14 +427,7 @@ export function makeWorld(THREE, scene, load, sprite) {
       beam.material.opacity = .17 + .035 * Math.sin(t * 2.1 + index * 2.75);
     }
     for (const [id, group] of gateMeshes) group.position.y = game.gates[id].lift * 3.25;
-    cover.rotation.x = game.box.state === 'prize' ? -.58 :
-      game.box.state === 'rolling' && !settings.reduced ? -.18 - Math.sin(t * 18) * .11 : 0;
-    cacheIndicator.material = game.box.state === 'ready' ? lampGlass : game.box.state === 'prize' ? marker : game.box.state === 'rolling' ? warm : off;
-    prizeMesh.visible = game.box.state === 'prize';
-    if (prizeMesh.visible) {
-      prizeMesh.rotation.y = drift * 1.82;
-      prizeMesh.position.y = 1.54 + Math.sin(drift * 3.9) * .095;
-    }
+    fixtures.draw(game, quality, settings.reduced);
     drops.visible = !!game.drop;
     if (game.drop) {
       drops.position.set(game.drop.x, .51 + Math.sin(drift * 4) * .08, game.drop.z);

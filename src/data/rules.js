@@ -27,6 +27,15 @@ export const RULES = Object.freeze({
   zombieRadius: .30
 });
 
+export const PERKS = Object.freeze({
+  vigor: { name: 'Vigor', effect: '+60 de salud máxima', price: 1800, color: '#dd6257', symbol: '✚' },
+  pulso: { name: 'Pulso', effect: 'Recarga un 33 % más corta', price: 1500, color: '#e9ae51', symbol: '»' },
+  brisa: { name: 'Brisa', effect: 'Corre un 18 % más rápido', price: 1200, color: '#56b7a0', symbol: '≋' },
+  retorno: { name: 'Retorno', effect: 'Te levanta una vez al caer', price: 2000, color: '#71ace1', symbol: '↺' }
+});
+
+export const BARRICADE_RULES = Object.freeze({ capacity: 4, repairTime: .63, breakTime: .96, payout: 10, paidPerWave: 6 });
+
 export const DIFFICULTIES = Object.freeze({
   relaxed: { label: 'Tranquila', damage: 16, interval: 1.2, startCount: 5, health: .9 },
   normal: { label: 'Normal', damage: 21, interval: 1, startCount: 6, health: 1 },

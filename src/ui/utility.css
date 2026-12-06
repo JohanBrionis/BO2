@@ -1,0 +1,17 @@
+#perk-tray { position: absolute; bottom: calc(100% + 4px); left: 0; display: flex; gap: 3px; }
+#perk-tray span {
+  display: grid; place-items: center; width: 21px; height: 23px;
+  color: white; background: color-mix(in srgb, var(--perk) 57%, #101b22);
+  border: 1px solid var(--perk); border-radius: 2px 2px 7px 7px;
+  text-shadow: 0 1px 2px #070b0c; font: bold 16px/1 system-ui, sans-serif;
+}
+.capture-picker { display: grid; gap: 7px; margin: 8px 0; }
+.capture-picker input { max-width: 100%; }
+.screen-menu.is-loading.personal-capture {
+  background-image: linear-gradient(90deg, #080e12d6, #0b0e143d), var(--personal-capture);
+  background-position: center; background-size: cover;
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  .menu-actions:has(#continue-game:not([hidden])) { gap: 2px; }
+  .menu-actions:has(#continue-game:not([hidden])) .menu-button { min-height: 38px; padding-block: 4px; }
+}

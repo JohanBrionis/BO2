@@ -1,0 +1,3 @@
+Las manos de primera persona adaptan **fps arms (rigged only)** de para, distribuido con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Se conservan la topología anatómica y la textura de piel. Para Terminal Cero se prepararon poses de agarre, dos formas de animación y una malla reducida publicada en GLB. [Ficha original en OpenGameArt](https://opengameart.org/content/fps-arms-rigged-only)
+
+El vestuario, el resto del atlas de materiales y las 38 mallas del arsenal se diseñaron para Terminal Cero. La geometría de cada arma se construye con la ficha de dirección de arte que corresponde a su identificador.

@@ -8,6 +8,7 @@ const LEVELS = ['low', 'medium', 'high'];
 
 export class FrameBudget {
   constructor(lowPower) {
+    this.intervals = new Float32Array(128);
     this.lowPower = lowPower;
     this.configure('auto');
   }
@@ -23,23 +24,27 @@ export class FrameBudget {
 
   get profile() { return QUALITY[LEVELS[this.level]]; }
 
-  reset() { this.frames = 0; this.start = null; }
+  reset() { this.frames = 0; this.start = this.previous = null; }
 
   frame(now) {
     if (this.start === null) {
-      this.start = now;
+      this.start = this.previous = now;
       return null;
     }
+    this.intervals[this.frames % this.intervals.length] = now - this.previous;
+    this.previous = now;
     this.frames++;
     const elapsed = now - this.start;
     if (elapsed < 1000) return null;
     const fps = Math.round(this.frames * 1000 / elapsed);
+    const samples = this.intervals.subarray(0, Math.min(this.frames, this.intervals.length));
+    const p95 = Math.round(samples.sort()[Math.ceil(samples.length * .95) - 1]);
     this.frames = 0;
     this.start = now;
     let changed = false;
     if (this.mode === 'auto') {
-      this.weakSeconds = fps < 28 ? this.weakSeconds + 1 : 0;
-      this.strongSeconds = fps > 53 ? this.strongSeconds + 1 : 0;
+      this.weakSeconds = (fps < 28 || p95 > 55) ? this.weakSeconds + 1 : 0;
+      this.strongSeconds = fps > 53 && p95 < 28 ? this.strongSeconds + 1 : 0;
       if (this.weakSeconds >= 2) {
         if (this.factor > .69) {
           this.factor = Math.max(.68, this.factor - .12);
@@ -62,7 +67,7 @@ export class FrameBudget {
         this.strongSeconds = 0;
       }
     }
-    return { fps, changed };
+    return { fps, p95, changed };
   }
 
   scale(width, height, deviceRatio) {

@@ -1,4 +1,4 @@
-import { DIFFICULTIES } from '../data/rules.js';
+import { DIFFICULTIES, PERKS } from '../data/rules.js';
 import { weaponStats } from '../data/weapons.js';
 import { QUALITY } from '../render/quality.js';
 
@@ -22,7 +22,8 @@ const controls = `<dl class="controls-list">
   <dt><kbd>1, 2 o rueda</kbd></dt><dd>Cambiar arma</dd>
   <dt><kbd>Esc</kbd></dt><dd>Pausa</dd>
 </dl>
-<p>En móvil, mueve el joystick para caminar y arrastra el lado derecho de la pantalla para mirar. Toca Mira, Correr o Agacha para activar o desactivar cada acción. Puedes jugar con el teléfono en horizontal o vertical.</p>`;
+<p>En móvil, mueve el joystick izquierdo. Llévalo hacia delante hasta el borde para correr. Arrastra el lado derecho o el botón de disparo derecho para mirar. El disparo auxiliar izquierdo deja libre el pulgar derecho.</p>
+<p>Acércate a las máquinas y mira su frontal para ver el precio y el efecto. Usa la mano para comprar, recoger el premio de la caja o reponer un tablón de la ventana oeste.</p>`;
 
 function settingRow(label, control) {
   return `<label class="setting-row"><span>${label}</span>${control}</label>`;
@@ -44,14 +45,21 @@ function options(settings, fromPause) {
     ${fromPause ? '<p class="panel-hint">La dificultad se aplica al iniciar otra partida.</p>' : ''}
     ${range('sensitivity', 'Sensibilidad', '.0007', '.004', '.0001')}
     ${check('invert', 'Invertir mirada vertical')}
+    ${range('fov', 'Campo de visión', '56', '82', '1')}
     <h3 class="setting-heading">Gráficos</h3>
     ${select('quality', 'Calidad', [['auto', 'Automática'], ...Object.entries(QUALITY).map(([id, value]) => [id, value.label])])}
     ${check('fog', 'Niebla')}
     ${check('shadows', 'Sombras en calidad media y alta')}
     ${check('reduced', 'Reducir partículas y destellos')}
+    ${check('cameraMotion', 'Movimiento de cámara y balanceo')}
+    ${check('blood', 'Sangre y huellas de impacto')}
     <h3 class="setting-heading">Audio</h3>
     ${range('master', 'Volumen general')}${range('ambience', 'Ambiente')}${range('weapons', 'Armas')}
-    ${range('ui', 'Avisos')}${range('music', 'Música')}`;
+    ${range('ui', 'Avisos')}${range('music', 'Música')}
+    <h3 class="setting-heading">Pantalla de carga</h3>
+    <label class="capture-picker">Usar una captura propia<input type="file" id="capture-file" accept="image/png,image/jpeg,image/webp"></label>
+    <button type="button" class="menu-button" data-action="clear-capture">Usar imagen de la terminal</button>
+    <p id="capture-status" class="panel-hint" role="status">La imagen se guarda en este dispositivo.</p>`;
 }
 
 function installInstructions() {
@@ -67,11 +75,12 @@ function installInstructions() {
 
 const PANEL_CONTENT = {
   controls: ['Controles', controls],
-  credits: ['Créditos', '<p>Última Guardia es un juego de supervivencia en la arena original de Terminal Cero.</p><p>Motor 3D: Three.js 0.180.0 con licencia MIT. Los modelos, la señalización y los efectos de sonido se crean para el proyecto.</p>'],
+  credits: ['Créditos', '<p>Última Guardia · Terminal Cero. Supervivencia en solitario, con sonido original sintetizado y motor Three.js 0.180.0 (MIT).</p><p>Manos de para (OpenGameArt), infectados adaptados de MakeHuman, materiales de Poly Haven y banco de Kirill Sannikov. Estos recursos se distribuyen bajo CC0.</p>'],
   graphics: ['Motor 3D no disponible', '<p>Para jugar, abre la página en un navegador con WebGL 2 y aceleración por hardware habilitada. En Chrome o Brave, el ajuste de aceleración está en Configuración → Sistema.</p>'],
   load: ['No se pudo cargar la terminal', '<p>Vuelve a abrir la página con conexión, o revisa que la copia local incluya las carpetas <strong>src</strong>, <strong>assets</strong> y <strong>vendor</strong>.</p>'],
   confirmRestart: ['¿Reiniciar la partida?', '<p>Empezarás desde la ronda 1. Se guardará el récord de esta partida.</p>'],
-  confirmMenu: ['¿Volver al menú?', '<p>Se cerrará la partida actual y se guardará su récord.</p>']
+  confirmMenu: ['¿Volver al menú?', '<p>Tu récord se conserva. Cuando completas una ronda puedes continuar desde el comienzo de la siguiente.</p>'],
+  confirmNew: ['¿Empezar desde la ronda 1?', '<p>Al iniciar la partida nueva se sustituirá el último punto de guardado.</p>']
 };
 
 export function makeScreens(settings, touch, onPreference) {
@@ -79,6 +88,17 @@ export function makeScreens(settings, touch, onPreference) {
   const panel = byId('subpanel'), title = byId('panel-title'), content = byId('panel-content');
   const canvas = byId('game'), hud = byId('hud'), mobile = byId('mobile-controls'), capture = byId('capture-hint');
   const play = menu.querySelector('[data-action="play"]');
+  const resumeSave = byId('continue-game'), touchUse = mobile.querySelector('[data-touch="interact"]');
+  const tray = byId('perk-tray');
+  const badges = Object.entries(PERKS).map(([id, perk]) => {
+    const badge = document.createElement('span');
+    badge.title = perk.name + ' · ' + perk.effect;
+    badge.setAttribute('aria-label', badge.title);
+    badge.style.setProperty('--perk', perk.color);
+    badge.textContent = perk.symbol;
+    tray.append(badge);
+    return [id, badge];
+  });
   let panelOrigin, returnFocus, dialog;
   const nodes = Object.fromEntries([
     'round-value', 'banner-round', 'round-banner', 'wave-status', 'wave-remaining', 'points-value',
@@ -106,6 +126,8 @@ export function makeScreens(settings, touch, onPreference) {
     document.body.classList.toggle('in-game', !menuVisible);
     document.body.classList.toggle('touch-game', touch && state === 'playing');
     play.disabled = state === 'loading';
+    resumeSave.disabled = state === 'loading';
+    menu.classList.toggle('is-loading', state === 'loading');
     byId('boot-status').hidden = state !== 'loading';
     if (dialog) {
       dialog.scrollTop = 0;
@@ -122,10 +144,12 @@ export function makeScreens(settings, touch, onPreference) {
     const fromPause = origin === 'paused';
     let entry = PANEL_CONTENT[name];
     if (name === 'options') entry = ['Opciones', options(settings, fromPause)];
-    if (name === 'install') entry = ['Instalar aplicación', installInstructions()];
+    if (name === 'install') entry = ['Instalar aplicación', installInstructions() +
+      '<p role="status" id="offline-ready">' + (navigator.serviceWorker?.controller
+        ? 'La terminal está guardada para jugar sin conexión.' : 'Abre la página con conexión para guardar la primera descarga.') + '</p>'];
     const [heading, body] = entry;
     text(title, heading);
-    const confirmation = name === 'confirmRestart' ? ['restart', 'Reiniciar partida'] :
+    const confirmation = name === 'confirmNew' ? ['new-game', 'Iniciar partida'] : name === 'confirmRestart' ? ['restart', 'Reiniciar partida'] :
       name === 'confirmMenu' ? ['main-menu', 'Salir al menú'] : null;
     content.innerHTML = body + `<div class="panel-actions">
       <button type="button" class="menu-button ${confirmation ? '' : 'primary'}" data-action="panel-back">${confirmation ? 'Cancelar' : 'Volver'}</button>
@@ -188,7 +212,7 @@ export function makeScreens(settings, touch, onPreference) {
     text(nodes['wave-remaining'], danger ? '' : game.intermission > 0 ? Math.ceil(game.intermission) + ' s' : remaining + ' restantes');
     text(nodes['points-value'], labelNumber(game.points));
     text(nodes['health-value'], Math.ceil(game.health));
-    const health = Math.max(0, Math.ceil(game.health)) + '%';
+    const health = Math.ceil(game.health / game.maxHealth * 100) + '%';
     if (nodes['health-fill'].style.width !== health) nodes['health-fill'].style.width = health;
     text(nodes['ammo-mag'], weapon.mag);
     text(nodes['ammo-reserve'], weapon.reserve);
@@ -196,6 +220,9 @@ export function makeScreens(settings, touch, onPreference) {
     const ammoStatus = weapon.reserve ? 'Pulsa recargar' : 'Sin munición';
     text(nodes['weapon-status'], game.reloadLeft ? 'Recargando' : weapon.mag === 0 ? ammoStatus : '');
     const offer = game.offer();
+    touchUse.hidden = !offer;
+    tray.hidden = game.perks.size === 0;
+    for (const [id, badge] of badges) badge.hidden = !game.perks.has(id);
     const notice = game.noticeUntil > game.time;
     nodes['interact-prompt'].hidden = !notice && !offer;
     nodes['interact-key'].hidden = notice || !offer;
@@ -224,9 +251,14 @@ export function makeScreens(settings, touch, onPreference) {
     nodes.diagnostics.hidden = !value;
     if (value) text(nodes.diagnostics, value);
   }
-  function record(best) {
+  function checkpoint(save) {
+    resumeSave.hidden = !save;
+    play.classList.toggle('primary', !save);
+    if (save) text(resumeSave, 'Continuar · Ronda ' + roundNumber(save.round));
+  }
+  function record(best, difficulty) {
     byId('best-record').hidden = best.round === 0;
-    text(byId('best-values'), 'Ronda ' + best.round + ' · ' + labelNumber(best.score) + ' puntos · ' + best.kills + ' bajas');
+    text(byId('best-values'), (DIFFICULTIES[difficulty]?.label ?? '') + ' · Ronda ' + best.round + ' · ' + labelNumber(best.score) + ' puntos · ' + best.kills + ' bajas');
   }
   function result(game) {
     text(byId('result-round'), roundNumber(game.round));
@@ -234,7 +266,7 @@ export function makeScreens(settings, touch, onPreference) {
     text(byId('result-points'), labelNumber(game.score));
   }
   return {
-    showScreen, openPanel, closePanel, readouts, frameFeedback, fps, diagnostics, record, result,
+    showScreen, openPanel, closePanel, readouts, frameFeedback, fps, diagnostics, record, result, checkpoint,
     capture: visible => { capture.hidden = !visible; }
   };
 }

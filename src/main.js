@@ -2,7 +2,9 @@ import { PHASE } from './ai/horde.js';
 import { makeAudio } from './core/audio.js';
 import { bindInput } from './core/input.js';
 import { GameLoop } from './core/loop.js';
-import { loadRecord, loadSettings, saveSettings, setRecord } from './core/settings.js';
+import { loadRecord, loadSettings, readCheckpoint, saveCheckpoint, saveSettings, setRecord } from './core/settings.js';
+import { resumeCheckpoint, validCheckpoint, waveCheckpoint } from './gameplay/checkpoint.js';
+import { loadCapture, setCapture } from './ui/capture.js';
 import { Session } from './gameplay/session.js';
 import { FrameBudget } from './render/quality.js';
 import { makeScreens } from './ui/screens.js';
@@ -21,6 +23,10 @@ let state = 'menu', game = null, graphics = null, hadLock = false, installPrompt
 let debug = new URLSearchParams(location.search).get('debug') === '1';
 let hudTime = -1;
 let lostContext = false;
+let checkpoint = readCheckpoint();
+if (!validCheckpoint(checkpoint)) checkpoint = null;
+screens.checkpoint(checkpoint);
+loadCapture();
 
 const controls = bindInput({
   canvas, touch, settings, playing: () => state === 'playing',
@@ -29,7 +35,24 @@ const controls = bindInput({
 });
 
 const loop = new GameLoop(step, draw);
-screens.record(loadRecord());
+screens.record(loadRecord(settings.difficulty), settings.difficulty);
+
+function rememberRecord() {
+  if (!game) return;
+  setRecord(game.result(), game.difficulty);
+  screens.record(loadRecord(settings.difficulty), settings.difficulty);
+}
+
+function rememberWave() {
+  const save = game && waveCheckpoint(game);
+  if (save) storeWave(save);
+}
+
+function storeWave(value) {
+  checkpoint = value;
+  saveCheckpoint(value);
+  screens.checkpoint(value);
+}
 
 function show(next) {
   state = next;
@@ -46,11 +69,14 @@ function captureMouse() {
   }
 }
 
-async function start() {
+async function start(fromCheckpoint = false) {
   if (state === 'loading' || state === 'playing') return;
   audio.unlock();
+  const saved = fromCheckpoint ? checkpoint : null;
+  show('loading');
+  // Let the browser paint the loading artwork before building the scene.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   if (!graphics) {
-    show('loading');
     let module;
     try {
       module = await import('./render/scene.js');
@@ -69,10 +95,11 @@ async function start() {
       return;
     }
   }
-  if (lostContext) return;
-  if (game) screens.record(setRecord(game.result()));
+  if (lostContext) { show('menu'); screens.openPanel('graphics', 'menu'); return; }
+  rememberRecord();
   controls.clear();
-  game = new Session(settings.difficulty);
+  game = saved ? resumeCheckpoint(saved) : new Session(settings.difficulty);
+  if (!saved) storeWave(null);
   feedback.hurt = feedback.hit = 0;
   feedback.critical = false;
   hudTime = -1;
@@ -98,7 +125,8 @@ function pause() {
   hadLock = false;
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   audio.active(false);
-  screens.record(setRecord(game.result()));
+  rememberRecord();
+  rememberWave();
   if (!lostContext) graphics.draw(game, 1, budget, settings, true);
 }
 
@@ -118,7 +146,8 @@ function leave() {
   loop.stop();
   controls.clear();
   audio.active(false);
-  if (game) screens.record(setRecord(game.result()));
+  rememberRecord();
+  rememberWave();
   game = null;
   show('menu');
 }
@@ -129,9 +158,10 @@ function defeat() {
   show('over');
   hadLock = false;
   if (document.pointerLockElement === canvas) document.exitPointerLock();
-  audio.active(false);
+  audio.active(false, true);
   screens.result(game);
-  screens.record(setRecord(game.result()));
+  rememberRecord();
+  storeWave(null);
 }
 
 function updatePreference(key, value, persist) {
@@ -140,7 +170,8 @@ function updatePreference(key, value, persist) {
   if (persist) saveSettings(settings);
   audio.adjust();
   if (key === 'quality') budget.configure(value);
-  if (graphics && game && (key === 'quality' || key === 'shadows' || key === 'fog' || key === 'reduced')) {
+  if (key === 'difficulty') screens.record(loadRecord(value), value);
+  if (graphics && game && ['quality', 'shadows', 'fog', 'reduced', 'blood', 'cameraMotion', 'fov'].includes(key)) {
     if (!lostContext) {
       graphics.configure(budget, settings);
       graphics.draw(game, 1, budget, settings, true);
@@ -151,7 +182,7 @@ function updatePreference(key, value, persist) {
 function consumeEvents() {
   for (const event of game.events) {
     graphics.event(event, game, budget, settings);
-    audio.play(event, game.player);
+    audio.play(event, game.player, game.weapon);
     if (event.type === 'hit') {
       feedback.hit = game.time + (event.eliminated ? .23 : .15);
       feedback.critical = event.head;
@@ -159,7 +190,8 @@ function consumeEvents() {
     if (event.type === 'hurt') feedback.hurt = game.time + .24;
     if (event.type === 'round' || event.type === 'waveClear' || event.type === 'purchase' ||
         event.type === 'reload' || event.type === 'equip' || event.type === 'collect') hudTime = -1;
-    if (event.type === 'waveClear') screens.record(setRecord(game.result()));
+    if (event.type === 'waveClear') rememberRecord();
+    if (game.intermission > 0 && ['waveClear', 'purchase', 'boxClaim', 'repair', 'collect', 'loaded', 'equip'].includes(event.type)) rememberWave();
   }
   game.events.length = 0;
   if (game.over && state === 'playing') defeat();
@@ -170,15 +202,15 @@ function step(dt) {
   if (game.events.length) consumeEvents();
 }
 
-function showStats(fps) {
+function showStats(sample) {
   if (!debug) { screens.diagnostics(''); return; }
   const stats = graphics.stats();
   const counts = {};
   for (const enemy of game.enemies) counts[enemy.state] = (counts[enemy.state] || 0) + 1;
   const phases = Object.entries(counts).map(([key, count]) => PHASE[key] + ' ' + count).join(' · ');
   const p = game.player;
-  screens.diagnostics(`${budget.profile.label} · ${stats.width}×${stats.height} · ${fps} FPS
-Dibujos ${stats.calls} · Triángulos ${stats.triangles}
+  screens.diagnostics(`${budget.profile.label} · ${stats.width}×${stats.height} · ${sample.fps} FPS
+Dibujos ${stats.calls} · Triángulos ${stats.triangles} · P95 ${sample.p95} ms
 Posición ${p.x.toFixed(1)}, ${p.z.toFixed(1)} · Activos ${game.alive} · Restan por salir ${game.pending}
 ${phases}`);
 }
@@ -188,12 +220,13 @@ function draw(now, alpha) {
   const sample = budget.frame(now);
   if (sample) {
     screens.fps(sample.fps);
-    showStats(sample.fps);
+    showStats(sample);
     if (sample.changed) graphics.configure(budget, settings);
   }
   if (game.time >= hudTime) {
     hudTime = game.time + .066;
     screens.readouts(game, feedback);
+    audio.scene(game.player, game.time);
   } else {
     screens.frameFeedback(game, feedback);
   }
@@ -221,7 +254,9 @@ function action(name) {
   }
   if (state === 'loading') return;
   switch (name) {
-    case 'play': case 'restart': start(); break;
+    case 'play': if (checkpoint) screens.openPanel('confirmNew', 'menu'); else start(); break;
+    case 'new-game': case 'restart': start(); break;
+    case 'continue': if (checkpoint) start(true); break;
     case 'main-menu': leave(); break;
     case 'options': case 'controls': case 'credits': screens.openPanel(name, 'menu'); break;
     case 'pause-options': screens.openPanel('options', 'paused'); break;
@@ -230,6 +265,7 @@ function action(name) {
     case 'confirm-menu': screens.openPanel('confirmMenu', 'paused'); break;
     case 'panel-back': screens.closePanel(); break;
     case 'install': install(); break;
+    case 'clear-capture': changeCapture(null); break;
     case 'pause': pause(); break;
     case 'resume': resume(); break;
     case 'capture': captureMouse(); break;
@@ -264,7 +300,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 window.addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-window.addEventListener('pagehide', () => { if (game) setRecord(game.result()); });
+window.addEventListener('pagehide', () => { rememberRecord(); rememberWave(); });
 window.addEventListener('resize', () => {
   controls.resize();
   if (!graphics || !game || lostContext) return;
@@ -296,3 +332,11 @@ if ('serviceWorker' in navigator && isSecureContext) {
     console.warn('No se activó el modo sin conexión de la app.', error);
   });
 }
+
+async function changeCapture(file) {
+  const status = document.getElementById('capture-status');
+  if (status) status.textContent = await setCapture(file);
+}
+document.addEventListener('change', event => {
+  if (event.target.id === 'capture-file' && event.target.files.length) changeCapture(event.target.files[0]);
+});

@@ -114,7 +114,7 @@ test('horde finds a route into the hall around the locked gates', () => {
   const game = match();
   game.spawnLeft = 60;
   approach(game, -6, -6.75);
-  const enemy = awake(game, -14.6, -4.35);
+  const enemy = awake(game, -13.87, -4.35);
   advance(game, 28);
   assert.ok(game.health < 100);
   assert.ok(enemy.x > -9.5 && enemy.z < -2.4);
@@ -237,4 +237,105 @@ test('quality reduces pixel load without changing gameplay and manual low caps h
   assert.ok(budget.scale(840, 390, 3) < initial);
   budget.configure('low');
   assert.ok(Math.ceil((budget.scale(3840, 2160, 2) ** 2) * 3840 * 2160) <= 195001);
+});
+
+test('all drink machines are reachable, charge once and apply their advertised effects', async () => {
+  const { STATIONS } = await import('../../src/gameplay/arena.js');
+  const game = match();
+  game.points = 9000;
+  game.spawnLeft = 80;
+  for (const station of STATIONS.filter(item => item.kind === 'perk')) {
+    approach(game, station.x, station.z + 1.45);
+    assert.equal(game.closestStation()?.id, station.id);
+    const before = game.points;
+    game.interact();
+    game.interact();
+    assert.equal(game.points, before - station.price);
+    assert.ok(game.perks.has(station.perkId));
+    advance(game, .9);
+    game.interact();
+    assert.equal(game.points, before - station.price);
+  }
+  assert.equal(game.maxHealth, 160);
+  game.weapon.mag--;
+  game.reload();
+  assert.equal(game.reloadDuration, game.weapon.spec.reload * .67);
+  advance(game, 1);
+  approach(game, 1.1, 12);
+  advance(game, .55, { ...idle, forward: 1, sprint: true });
+  assert.ok(game.player.moving > 7.3);
+  game.damage(999, 'lava');
+  assert.equal(game.rescues, 1);
+  assert.equal(game.perks.size, 0);
+  assert.equal(game.health, 100);
+  game.damage(999, 'lava');
+  assert.equal(game.over, false);
+  advance(game, 3.1);
+  game.damage(999, 'lava');
+  assert.equal(game.over, true);
+});
+
+test('an enemy breaks the four planks and the player can rebuild the passage with bounded rewards', async () => {
+  const { WINDOW, WINDOW_SPAWN } = await import('../../src/gameplay/arena.js');
+  const game = match();
+  game.spawnLeft = 60;
+  const enemy = awake(game, ...WINDOW_SPAWN);
+  enemy.atWindow = true;
+  advance(game, 4.1);
+  assert.equal(game.barricade.boards, 0);
+  assert.equal(game.events.filter(e => e.type === 'boardBreak').length, 4);
+  assert.ok(game.barricade.collider.open);
+  game.kill(enemy, false);
+  approach(game, WINDOW.x + 1.45, WINDOW.z, Math.PI / 2);
+  const before = game.points;
+  for (let i = 0; i < 4; i++) { game.interact(); game.interact(); advance(game, .66); }
+  assert.equal(game.barricade.boards, 4);
+  assert.equal(game.points, before + 40);
+  game.setBoards(0);
+  for (let i = 0; i < 4; i++) { game.interact(); advance(game, .66); }
+  assert.equal(game.points, before + 60);
+});
+
+test('wave checkpoint restores difficulty, weapons, open doors, perks and refunds pending box', async () => {
+  const { waveCheckpoint, resumeCheckpoint } = await import('../../src/gameplay/checkpoint.js');
+  const game = match('hard');
+  assert.equal(waveCheckpoint(game), null);
+  game.addWeapon('dupla');
+  game.weapon.upgraded = true;
+  game.weapon.mag = 1;
+  game.perks.add('brisa');
+  game.gates.east.paid = true;
+  game.setBoards(1);
+  game.pending = 0;
+  game.updateWave(STEP);
+  game.box.state = 'rolling';
+  const saved = waveCheckpoint(game);
+  const next = resumeCheckpoint(JSON.parse(JSON.stringify(saved)));
+  assert.equal(next.round, 2);
+  assert.equal(next.difficulty, 'hard');
+  assert.equal(next.weapon.spec.id, 'dupla');
+  assert.equal(next.weapon.mag, 1);
+  assert.ok(next.weapon.upgraded && next.perks.has('brisa') && next.gates.east.collider.open);
+  assert.equal(next.barricade.boards, 1);
+  assert.equal(next.points, game.points + RULES.boxPrice);
+  assert.equal(resumeCheckpoint({...saved, weapons: [null]}), null);
+});
+
+test('every weapon fires, reloads and rewards a kill at each supported upgrade level', () => {
+  for (const spec of WEAPONS) for (const upgraded of [false, true]) {
+    const game = match();
+    game.spawnLeft = 90;
+    game.weapons = [createWeapon(spec.id)];
+    game.weapon.upgraded = upgraded;
+    approach(game, 0, 12);
+    const target = awake(game, 0, 9.6);
+    target.hp = 1;
+    const before = game.weapon.mag;
+    game.fire();
+    assert.equal(game.weapon.mag, before - 1, spec.id);
+    assert.equal(game.kills, 1, spec.id);
+    assert.ok(game.reload());
+    advance(game, game.reloadDuration + .04);
+    assert.equal(game.weapon.mag, weaponStats(game.weapon).magSize);
+  }
 });

@@ -1,5 +1,5 @@
-import { RULES } from '../data/rules.js';
-import { SPAWNS, blocked, clearSight, clearWalk, inLava, moveInArena } from '../gameplay/arena.js';
+import { BARRICADE_RULES, RULES } from '../data/rules.js';
+import { SPAWNS, WINDOW, WINDOW_SPAWN, blocked, clearSight, clearWalk, inLava, moveInArena } from '../gameplay/arena.js';
 
 export const PHASE = Object.freeze({
   spawning: 'Aparecer',
@@ -8,6 +8,7 @@ export const PHASE = Object.freeze({
   windup: 'Preparar golpe',
   recovery: 'Recuperarse',
   stagger: 'Aturdido',
+  breach: 'Romper tablón',
   dying: 'Caer'
 });
 
@@ -17,9 +18,13 @@ const BODY_RADIUS = RULES.zombieRadius;
 
 export function resetEnemy(enemy, x, z, round, wave, player, random) {
   const variant = Math.floor(random() * 3);
+  const heavy = round >= 4 && variant === 1, runner = round >= 3 && variant === 2;
   Object.assign(enemy, {
     x, z, previousX: x, previousZ: z, heading: Math.atan2(player.x - x, player.z - z),
-    hp: wave.hp, damage: wave.damage, speed: wave.speed * (.91 + .19 * random()),
+    hp: Math.round(wave.hp * (heavy ? 1.25 : runner ? .88 : 1)),
+    damage: wave.damage + (heavy ? 3 : 0),
+    speed: wave.speed * (.91 + .19 * random()) * (heavy ? .87 : runner ? 1.2 : 1),
+    atWindow: false,
     state: 'spawning', remaining: SPAWN_TIME, duration: SPAWN_TIME,
     burn: 0, staggerDelay: 0, reward: 0, walk: 0, stride: random() * Math.PI * 2,
     pathTime: 0, targetX: x, targetZ: z, stopped: 0, avoidSide: random() < .5 ? -1 : 1,
@@ -54,7 +59,8 @@ export function chooseSpawn(game, tolerateVisible) {
     const inFront = (dx * forwardX + dz * forwardZ) / distance > .34;
     const visible = inFront && clearSight(game.arena, p.x, p.y, p.z, x, 1.18, z);
     if (visible && (!tolerateVisible || distance < 13)) continue;
-    const score = (visible ? -30 : 0) - Math.abs(distance - 13) * .35 + game.random() * 4;
+    const windowWave = spot === WINDOW_SPAWN && game.barricade.boards && (game.pending % 4 === 1);
+    const score = (visible ? -30 : 0) + (windowWave ? 6 : 0) - Math.abs(distance - 13) * .35 + game.random() * 4;
     if (score > bestScore) { best = spot; bestScore = score; }
   }
   return best;
@@ -145,6 +151,21 @@ export function stepHorde(game, dt) {
     enemy.staggerDelay = Math.max(0, enemy.staggerDelay - dt);
     const dx = p.x - enemy.x, dz = p.z - enemy.z;
     const distance = Math.hypot(dx, dz) || .001;
+    if (enemy.atWindow && enemy.state !== 'spawning' && enemy.state !== 'stagger') {
+      if (game.barricade.boards > 0 && enemy.x < WINDOW.x) {
+        turn(enemy, Math.PI / 2, dt);
+        if (enemy.state !== 'breach') switchPhase(enemy, 'breach', BARRICADE_RULES.breakTime);
+        else if (!enemy.remaining) {
+          game.setBoards(game.barricade.boards - 1);
+          game.emit('boardBreak', WINDOW);
+          switchPhase(enemy, 'breach', BARRICADE_RULES.breakTime);
+        }
+        continue;
+      }
+      enemy.atWindow = false;
+      switchPhase(enemy, 'chase');
+      enemy.pathTime = 0;
+    }
     if (enemy.state === 'spawning' || enemy.state === 'recovery' || enemy.state === 'stagger') {
       enemy.walk *= Math.max(0, 1 - dt * 14);
       turn(enemy, Math.atan2(dx, dz), dt);
@@ -168,7 +189,7 @@ export function stepHorde(game, dt) {
     if (distance < RULES.attackRange - .14 && windups < 2 &&
         clearSight(game.arena, enemy.x, 1.01, enemy.z, p.x, p.y - .4, p.z)) {
       switchPhase(enemy, 'windup', RULES.attackWindup);
-      game.emit('warning', { x: enemy.x, z: enemy.z });
+      game.emit('warning', { x: enemy.x, z: enemy.z, variant: enemy.variant });
       windups++;
       continue;
     }
@@ -176,7 +197,7 @@ export function stepHorde(game, dt) {
     enemy.voiceDelay -= dt;
     if (enemy.voiceDelay <= 0) {
       enemy.voiceDelay = 4 + game.random() * 5;
-      if (distance < 10) game.emit('groan', { x: enemy.x, z: enemy.z });
+      if (distance < 10) game.emit('groan', { x: enemy.x, z: enemy.z, variant: enemy.variant });
     }
   }
 }

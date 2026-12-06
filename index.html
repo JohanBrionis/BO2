@@ -12,6 +12,7 @@
   <meta name="theme-color" content="#101617">
   <title>Última Guardia — Terminal Cero</title>
   <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/ui/utility.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
       </div>
       <div class="menu-stack">
         <nav class="menu-actions" aria-label="Menú principal">
+          <button type="button" class="menu-button primary" data-action="continue" id="continue-game" hidden>Continuar</button>
           <button type="button" class="menu-button primary" data-action="play"><span>Iniciar partida</span><b aria-hidden="true">→</b></button>
           <button type="button" class="menu-button" data-action="options"><span>Opciones</span><b aria-hidden="true">+</b></button>
           <button type="button" class="menu-button" data-action="controls"><span>Controles</span><b aria-hidden="true">+</b></button>
@@ -50,6 +52,7 @@
       <div id="interact-prompt" class="interact-prompt" hidden><kbd id="interact-key">E</kbd><span id="interact-label"></span></div>
       <div id="supply-bonus" class="supply-bonus" hidden></div>
       <div class="survival-readout">
+        <div id="perk-tray" aria-label="Ventajas activas" hidden></div>
         <div class="round-readout"><span>Ronda</span><strong id="round-value">01</strong></div>
         <div class="health-readout">
           <strong id="health-value">100</strong><span>Salud</span><div class="health-track"><i id="health-fill"></i></div>
@@ -66,18 +69,86 @@
     <button type="button" id="capture-hint" class="capture-hint" data-action="capture" hidden>Capturar el ratón</button>
 
     <section id="mobile-controls" class="mobile-controls" aria-label="Controles táctiles" hidden>
+      <svg width="0" height="0" class="touch-symbols" aria-hidden="true" focusable="false">
+        <defs>
+          <symbol id="touch-icon-fire" viewBox="0 0 32 32">
+            <path d="M6 23 18.4 10.6l4.9 4.9L10.9 27.9z" fill="currentColor" stroke="none"/>
+            <path d="m20 9 3.7-3.7L28.5 3l-2.2 5-3.8 3.8z" fill="currentColor" stroke="none"/>
+            <path d="m7.5 18.3-2 2m5.2-2.3-1.8 1.8M12.6 24l1.7-1.7"/>
+          </symbol>
+          <symbol id="touch-icon-aim" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="9.5"/><path d="M16 2v8m0 12v8M2 16h8m12 0h8"/>
+            <circle cx="16" cy="16" r="1.9" fill="currentColor" stroke="none"/>
+          </symbol>
+          <symbol id="touch-icon-run" viewBox="0 0 32 32">
+            <circle cx="21" cy="5.4" r="2.8" fill="currentColor" stroke="none"/>
+            <path d="m6 15 5.5-5 5.6.6 3.5 6 6 1M16.5 11.5l-4.2 7 6.5 3-1 6.6M12.6 18.3l-4.2 6H3.6" stroke-width="3"/>
+          </symbol>
+          <symbol id="touch-icon-jump" viewBox="0 0 32 32">
+            <circle cx="19" cy="5.5" r="2.7" fill="currentColor" stroke="none"/>
+            <path d="m10 14 6.4-3.6 4.7 2.3 4.6-5M16 11.2l-2.5 7.1 6.6-.2 1.7 4.4M13.5 18.3 9 24.5l3.2 2.5" stroke-width="2.8"/>
+            <path d="M3.7 28.2h3.6m15.7-2.6h5.2"/>
+          </symbol>
+          <symbol id="touch-icon-crouch" viewBox="0 0 32 32">
+            <circle cx="19.2" cy="8.4" r="2.8" fill="currentColor" stroke="none"/>
+            <path d="m17 13-5.4 4.3 6.6 2.7-2.6 4.6h6.5M16.4 13.4l5.4 3.1 5.1-2.6M11.7 17.5l-4.2 5.6 2.4 2.2" stroke-width="3"/>
+            <path d="M4.7 28.1H27"/>
+          </symbol>
+          <symbol id="touch-icon-reload" viewBox="0 0 32 32">
+            <path d="M5.8 15.6a10.2 10.2 0 0 1 17-7.1M26.2 16.5a10.2 10.2 0 0 1-17 6.9"/>
+            <path d="m24 3.9-.5 5.4-5.1-.5M8.1 28l.5-5.5 5 .5"/>
+            <path d="m13.2 18.9 3.7-8.4 2.5 1.1-3.7 8.4z" fill="currentColor" stroke="none"/>
+          </symbol>
+          <symbol id="touch-icon-swap" viewBox="0 0 32 32">
+            <path d="M4 10.5h23l-4.5-4.4m5.5 15.4H5l4.5 4.4" stroke-width="2.8"/>
+            <path d="M6.8 14.1H13m6 3.8h6.2"/>
+          </symbol>
+          <symbol id="touch-icon-use" viewBox="0 0 32 32">
+            <path d="M11 16.4V8.5c0-2.3 3-2.3 3 0v6-9c0-2.2 3.3-2.2 3.3 0v8.9-7c0-2.2 3.2-2.2 3.2 0v7.7-4.6c0-2.3 3.4-2.3 3.4 0v7.6c0 6.2-2.8 10-7.2 10-3 0-5.2-1.3-7-4.2l-4.2-6.4c-1.4-2.4.9-4 2.7-2.3l2.8 2.7z"/>
+          </symbol>
+          <symbol id="touch-icon-pause" viewBox="0 0 32 32">
+            <path d="M10 7h4v18h-4zm8 0h4v18h-4z" fill="currentColor" stroke="none"/>
+          </symbol>
+        </defs>
+      </svg>
       <div id="touch-look-zone" class="touch-look-zone" aria-hidden="true"></div>
-      <div id="move-pad" class="move-pad" aria-label="Joystick de movimiento"><div id="move-stick" class="move-stick"></div></div>
-      <button type="button" class="touch-button touch-pause" data-action="pause" aria-label="Pausar"></button>
-      <button type="button" class="touch-button touch-sprint" data-touch="sprint" aria-pressed="false">Correr</button>
+      <div id="move-pad" class="move-pad" role="group" aria-label="Joystick de movimiento">
+        <svg class="stick-guide" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <path d="m43 12 7-4 7 4M88 45l3 5-3 5M12 45l-3 5 3 5M45 88l5 3 5-3"/>
+        </svg>
+        <div id="move-stick" class="move-stick"></div>
+      </div>
+      <button type="button" class="touch-button touch-pause" data-action="pause" aria-label="Pausar">
+        <svg aria-hidden="true"><use href="#touch-icon-pause"/></svg>
+      </button>
+      <button type="button" class="touch-button touch-sprint" data-touch="sprint" aria-label="Correr" aria-pressed="false">
+        <svg aria-hidden="true"><use href="#touch-icon-run"/></svg>
+      </button>
+      <button type="button" class="touch-button touch-fire-alt" data-touch="fire-alt" aria-label="Disparo auxiliar">
+        <svg aria-hidden="true"><use href="#touch-icon-fire"/></svg>
+      </button>
+      <button type="button" class="touch-button touch-swap" data-touch="swap" aria-label="Cambiar arma">
+        <svg aria-hidden="true"><use href="#touch-icon-swap"/></svg>
+      </button>
       <div class="touch-actions">
-        <button type="button" class="touch-button touch-swap" data-touch="swap" aria-label="Cambiar arma">Arma</button>
-        <button type="button" class="touch-button touch-jump" data-touch="jump" aria-label="Saltar">Saltar</button>
-        <button type="button" class="touch-button touch-aim" data-touch="aim" aria-pressed="false" aria-label="Apuntar">Mira</button>
-        <button type="button" class="touch-button touch-fire" data-touch="fire" aria-label="Disparar">Fuego</button>
-        <button type="button" class="touch-button touch-crouch" data-touch="crouch" aria-pressed="false" aria-label="Agacharse">Agacha</button>
-        <button type="button" class="touch-button touch-reload" data-touch="reload" aria-label="Recargar">Carga</button>
-        <button type="button" class="touch-button touch-interact" data-touch="interact" aria-label="Interactuar">Usar</button>
+        <button type="button" class="touch-button touch-jump" data-touch="jump" aria-label="Saltar">
+          <svg aria-hidden="true"><use href="#touch-icon-jump"/></svg>
+        </button>
+        <button type="button" class="touch-button touch-aim" data-touch="aim" aria-pressed="false" aria-label="Apuntar">
+          <svg aria-hidden="true"><use href="#touch-icon-aim"/></svg>
+        </button>
+        <button type="button" class="touch-button touch-fire" data-touch="fire" aria-label="Disparar">
+          <svg aria-hidden="true"><use href="#touch-icon-fire"/></svg>
+        </button>
+        <button type="button" class="touch-button touch-crouch" data-touch="crouch" aria-pressed="false" aria-label="Agacharse">
+          <svg aria-hidden="true"><use href="#touch-icon-crouch"/></svg>
+        </button>
+        <button type="button" class="touch-button touch-reload" data-touch="reload" aria-label="Recargar">
+          <svg aria-hidden="true"><use href="#touch-icon-reload"/></svg>
+        </button>
+        <button type="button" class="touch-button touch-interact" data-touch="interact" aria-label="Interactuar">
+          <svg aria-hidden="true"><use href="#touch-icon-use"/></svg>
+        </button>
       </div>
     </section>
 

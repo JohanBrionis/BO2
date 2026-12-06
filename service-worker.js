@@ -1,7 +1,9 @@
-const CACHE_NAME = 'ultima-guardia-static-v8';
+const CACHE_NAME = 'ultima-guardia-static-v9';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
+  './tools/benchmark.html',
+  './tools/benchmark.js',
   './src/main.js',
   './src/style.css',
   './src/core/audio.js',
@@ -13,14 +15,33 @@ const APP_SHELL = [
   './src/data/rules.js',
   './src/data/weapons.js',
   './src/gameplay/arena.js',
+  './src/gameplay/checkpoint.js',
   './src/gameplay/session.js',
   './src/render/quality.js',
   './src/render/scene.js',
   './src/render/world.js',
   './src/render/meshes.js',
+  './src/render/arsenal.js',
+  './src/render/weapon-designs.js',
+  './src/render/infectados.js',
+  './src/render/blood.js',
+  './src/render/fixtures.js',
+  './src/render/bench-asset.js',
+  './src/ui/capture.js',
+  './src/ui/utility.css',
   './src/ui/screens.js',
   './vendor/three.module.js',
   './assets/images/terminal-nocturna.webp',
+  './assets/images/terminal-vertical.webp',
+  './assets/models/banco-anden-data.js',
+  './assets/models/guardias.bin',
+  './assets/models/infectados-atlas.webp',
+  './assets/models/manos-turno.glb',
+  './assets/textures/arsenal-atlas.webp',
+  './assets/textures/falla-basaltica.webp',
+  './assets/textures/muros-terminal.webp',
+  './assets/textures/pista-cuarteada.webp',
+  './assets/textures/taller-atlas.webp',
   './assets/images/app-icon.svg',
   './assets/images/app-icon-192.png',
   './assets/images/app-icon-512.png',
@@ -41,7 +62,7 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => {
     const requests = APP_SHELL.map(path => new Request(new URL(path, ROOT), { cache: 'reload' }));
     return cache.addAll(requests);
-  }).then(() => self.skipWaiting()));
+  }));
 });
 
 self.addEventListener('activate', event => {

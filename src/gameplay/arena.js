@@ -1,4 +1,4 @@
-import { RULES } from '../data/rules.js';
+import { PERKS, RULES } from '../data/rules.js';
 
 export const EYE_HEIGHT = 1.66;
 export const PLAYER_START = Object.freeze({ x: 0, z: 11.8 });
@@ -10,7 +10,15 @@ export const LAVA = Object.freeze({ x: 0, z: 4.8, rx: 2.31, rz: 1.62 });
 const piece = (x, y, z, w, h, d, material, walk = true, id = '') =>
   ({ x, y, z, w, h, d, material, walk, id });
 
+const drinks = [['vigor', -6.9, -.85], ['pulso', 1.2, -10.15], ['brisa', 3.35, -.86], ['retorno', 8.82, 8.92]]
+  .map(([perkId, x, z]) => ({ id: 'soda-' + perkId, perkId, kind: 'perk', x, z, yaw: 0,
+    label: PERKS[perkId].name, price: PERKS[perkId].price }));
+export const WINDOW = Object.freeze({ id: 'window-west', kind: 'barricade', label: 'Ventana oeste',
+  x: -14.48, z: -4.35, yaw: Math.PI / 2 });
+export const WINDOW_SPAWN = Object.freeze([-15.18, WINDOW.z]);
+
 export const STATION = Object.freeze([
+  ...drinks.map(station => piece(station.x, .93, station.z, 1, 1.86, .67, 'metal', true, station.id)),
   piece(0, 2.15, -11, 20.4, 4.3, .55, 'wall'),
   piece(-10, 2.15, -8.21, .48, 4.3, 5.07, 'wall'),
   piece(10, 2.15, -8.21, .48, 4.3, 5.07, 'wall'),
@@ -52,6 +60,7 @@ export const GATES = Object.freeze([
 ]);
 
 export const STATIONS = Object.freeze([
+  ...drinks, WINDOW,
   ...GATES.map(gate => ({ id: gate.id, kind: 'gate', label: gate.label, x: gate.x, z: gate.z, price: gate.price })),
   { id: 'rifle', kind: 'weapon', label: 'Armero del andén', weapon: 'paso', x: -8.15, z: 5.3 },
   { id: 'shotgun', kind: 'weapon', label: 'Armero del patio', weapon: 'dupla', x: 7.35, z: -.82 },
@@ -61,20 +70,38 @@ export const STATIONS = Object.freeze([
 ]);
 
 export const SPAWNS = Object.freeze([
-  [-14.55, 12.9], [-14, 8.4], [-14.5, 2], [-14.6, -4.35], [-14, -10.65],
+  [-14.55, 12.9], [-14, 8.4], [-14.5, 2], WINDOW_SPAWN, [-14, -10.65],
   [-9.5, -13.25], [-4.4, -13.55], [4.5, -13.55], [9.75, -13.3],
   [14.6, -10.8], [14.6, -3.8], [14.4, 2.6], [14.5, 9.1], [14.35, 13],
   [8.1, 13.55], [-9, 13.7]
 ]);
 
+// The walking radius is under half a metre. An expanded static cell index lets
+// the navigation grid and moving actors test only nearby colliders.
+const bucketsByArena = new WeakMap();
+const BUCKETS = 16, SIZE = 2.1;
+const coordinate = value => Math.max(0, Math.min(BUCKETS - 1, Math.floor((value + 16.5) / SIZE)));
+
 export function createArena() {
-  return [...STATION, ...GATES].map(solid => ({
+  const window = piece(WINDOW.x, .83, WINDOW.z, .16, 1.66, 1.7, 'rust', true, WINDOW.id);
+  const arena = [...STATION, ...GATES, window].map(solid => ({
     ...solid,
     minX: solid.x - solid.w / 2, maxX: solid.x + solid.w / 2,
     minY: solid.y - solid.h / 2, maxY: solid.y + solid.h / 2,
     minZ: solid.z - solid.d / 2, maxZ: solid.z + solid.d / 2,
     open: false
   }));
+  const buckets = Array.from({ length: BUCKETS * BUCKETS }, () => []);
+  for (const solid of arena) {
+    if (!solid.walk) continue;
+    for (let z = coordinate(solid.minZ - .5); z <= coordinate(solid.maxZ + .5); z++) {
+      for (let x = coordinate(solid.minX - .5); x <= coordinate(solid.maxX + .5); x++) {
+        buckets[z * BUCKETS + x].push(solid);
+      }
+    }
+  }
+  bucketsByArena.set(arena, buckets);
+  return arena;
 }
 
 export function inLava(x, z) {
@@ -84,7 +111,8 @@ export function inLava(x, z) {
 export function blocked(arena, x, z, radius) {
   if (x - radius < ARENA.minX || x + radius > ARENA.maxX ||
       z - radius < ARENA.minZ || z + radius > ARENA.maxZ) return true;
-  for (const solid of arena) {
+  const nearby = radius <= .5 ? bucketsByArena.get(arena)?.[coordinate(z) * BUCKETS + coordinate(x)] : null;
+  for (const solid of nearby || arena) {
     if (solid.walk && !solid.open && x + radius > solid.minX && x - radius < solid.maxX &&
         z + radius > solid.minZ && z - radius < solid.maxZ) return true;
   }
