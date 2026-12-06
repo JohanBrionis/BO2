@@ -13,7 +13,7 @@ const BIND = [
   [0,-.101,.866,.005], [12,-.143,.474,.037], [13,-.181,.069,.022]
 ];
 
-function readMeshes(THREE, buffer) {
+export function decodeInfectedMeshes(THREE, buffer) {
   const bytes = new DataView(buffer);
   if (bytes.getUint32(0, false) !== 0x55443031) throw new Error('Modelo de guardias desconocido');
   let offset = 4;
@@ -36,6 +36,14 @@ function readMeshes(THREE, buffer) {
     attr('uv', Uint16Array, 2, true);
     attr('rigWeights', Uint8Array, 3);
     geometry.setIndex(new THREE.BufferAttribute(array(Uint16Array, indices), 1));
+    // Positions are metres relative to the feet. Reject a broken export before
+    // its triangles enter the scene or its visual size diverges from its hitbox.
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    if (!(min.x >= -1 && max.x <= 1 && min.z >= -1 && max.z <= 1 &&
+          min.y >= -.15 && min.y < .2 && max.y >= 1.4 && max.y <= 1.95)) {
+      throw new Error('Escala del modelo de infectado fuera del volumen del personaje');
+    }
     return geometry;
   });
 }
@@ -161,7 +169,7 @@ export function makeInfected(THREE, scene, fallback) {
     if (!response.ok) throw Error('HTTP ' + response.status);
     return response.arrayBuffer();
   }).then(buffer => {
-    for (const geometry of readMeshes(THREE, buffer)) {
+    for (const geometry of decodeInfectedMeshes(THREE, buffer)) {
       const actor = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
       actor.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute('actor', actor);
@@ -172,9 +180,10 @@ export function makeInfected(THREE, scene, fallback) {
       scene.add(mesh);
       batches.push(mesh);
     }
+    backup?.dispose();
+    backup = null;
   }).catch(error => {
     console.warn('Modelo de los infectados en modo de respaldo.', error);
-    backup = fallback();
   });
 
   function upload(attribute, n) {
@@ -184,8 +193,11 @@ export function makeInfected(THREE, scene, fallback) {
   }
 
   return (enemies, time, alpha, camera, frustum, detailed) => {
-    if (backup) { backup(enemies, time, alpha, camera, frustum, detailed); return; }
-    if (!batches.length) return;
+    if (!batches.length) {
+      if (enemies.length && !backup) backup = fallback();
+      backup?.(enemies, time, alpha, camera, frustum, detailed);
+      return;
+    }
     let row = 0, shadows = 0, closeCount = 0;
     for (const mesh of batches) mesh.count = 0;
     for (const e of enemies) {

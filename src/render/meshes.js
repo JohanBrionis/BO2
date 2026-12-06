@@ -242,6 +242,15 @@ function makeFallbackCrowd(THREE, parent) {
     }
     if (shadows) contact.instanceMatrix.needsUpdate = true;
   }
+  draw.dispose = () => {
+    for (const mesh of [shell, glow, contact]) {
+      parent.remove(mesh);
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+    geometry.dispose();
+    contact.geometry.dispose();
+  };
   return draw;
 }
 

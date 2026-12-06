@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ultima-guardia-static-v9';
+const CACHE_NAME = 'ultima-guardia-static-v10';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
